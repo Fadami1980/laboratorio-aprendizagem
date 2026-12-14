@@ -34,6 +34,77 @@ def rejected(page, expression, message):
         raise AssertionError("Operação indevidamente aceita")
 
 
+def check_backup(page, event):
+    import hashlib
+    import json
+
+    def package(data):
+        payload = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
+        return json.dumps(dict(payload=payload, sha256=hashlib.sha256(payload.encode()).hexdigest()))
+
+    def entries():
+        return json.loads(json.loads(page.evaluate("target.exportBackup()"))["payload"])["entries"]
+
+    raw = page.evaluate("core.exportBackup()")
+    envelope = json.loads(raw)
+    assert hashlib.sha256(envelope["payload"].encode()).hexdigest() == envelope["sha256"]
+    data = json.loads(envelope["payload"])
+    assert data["count"] == len(data["entries"]) == 7
+    assert data["origin"] == "sgpa-laboratorio-ficticio"
+    page.evaluate("async () => {window.target = await openCore({restoreLab:true})}")
+    assert entries() == []
+    prefix = data["entries"][:3]
+    partial = package(dict(data, entries=prefix, count=len(prefix)))
+    assert page.evaluate("x=>target.importBackup(x)", partial) == 3
+    page.evaluate("""() => {
+      const add = IDBObjectStore.prototype.add;
+      let n = 0;
+      IDBObjectStore.prototype.add = function(row) {
+        if (++n === 2) {
+          IDBObjectStore.prototype.add = add;
+          throw Error('falha simulada');
+        }
+        return add.call(this,row);
+      };
+    }""")
+    page.evaluate("x=>window.raw=x", raw)
+    rejected(page, "target.importBackup(raw)", "falha simulada")
+    assert entries() == prefix
+    assert page.evaluate("target.importBackup(raw)") == 4
+    page.evaluate("target.close()")
+    page.evaluate("async () => {window.target = await openCore({restoreLab:true})}")
+    assert entries() == data["entries"]
+    assert page.evaluate("target.importBackup(raw)") == 0
+    assert page.evaluate("x=>target.importBackup(x)", partial) == 0
+    assert page.evaluate("target.count()") == 2
+
+    damaged = json.loads(envelope["payload"])
+    damaged["entries"][-1]["args"][0]["score"] = 0
+    for text, message in [
+        (raw[:-1], "SyntaxError"),
+        (raw.replace("lab.item", "lab.edit"), "SHA-256"),
+        (package(dict(data, version=2)), "incompatível"),
+        (package(dict(data, count=8)), "Metadados"),
+        (package(dict(data, origin="outro")), "incompatível"),
+        (package(damaged), "corrompido"),
+    ]:
+        page.evaluate("x=>window.bad=x", text)
+        rejected(page, "target.importBackup(bad)", message)
+        assert entries() == data["entries"]
+
+    page.evaluate("""async e => {
+      const attemptId = crypto.randomUUID();
+      await core.record({...e,attemptId});
+      await target.record({...e,attemptId,score:0,result:'incorrect'});
+      window.conflict = await core.exportBackup();
+    }""", event)
+    before = entries()
+    rejected(page, "target.importBackup(conflict)", "Conflito")
+    assert entries() == before
+    page.evaluate("target.close()")
+    print("SHA-256, recuperação independente, rollback, reimportação e recusas OK")
+
+
 def run(p, profile):
     page = launch(p, profile)
     page.click("#run")
@@ -85,6 +156,7 @@ def run(p, profile):
     assert sorted(results) == ["reenvio", "registrado-localmente"]
     page.evaluate("core.refresh()")
     assert page.evaluate("core.count()") == 2
+    check_backup(page, event)
     page.evaluate("""() => {
       core.close();
       window.inspectLog = change => new Promise((resolve,reject)=>{

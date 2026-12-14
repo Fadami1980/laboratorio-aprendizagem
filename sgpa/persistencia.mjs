@@ -1,3 +1,4 @@
+import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
 import { createCore } from './nucleo.mjs';
 import { check } from './validacao.mjs';
 
@@ -29,9 +30,18 @@ function apply(core, entry, sequence) {
   return core[action](...args);
 }
 
-function open() {
+function replay(entries, core = createCore()) {
+  entries.forEach((entry, i) => {
+    check(entry?.version === 1, 'Versão de registro incompatível');
+    check(Object.keys(entry).length === 5 && entry.crc === checksum(entry), 'Registro corrompido');
+    check(apply(core, entry, i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
+  });
+  return core;
+}
+
+function open(name) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('sgpa-laboratorio-ficticio', 1);
+    const request = indexedDB.open(name, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(store, {keyPath:'sequence'});
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Banco bloqueado por outra página'));
@@ -43,8 +53,9 @@ function open() {
   });
 }
 
-export async function openExperimentalCore() {
-  const db = await open();
+export async function openExperimentalCore({ restoreLab = false } = {}) {
+  const name = restoreLab ? recovery : laboratory;
+  const db = await open(name);
   let projection;
 
   // A mesma transação serializa abas e impede que uma leitura antiga substitua dados.
@@ -54,7 +65,7 @@ export async function openExperimentalCore() {
       const tx = db.transaction(store, action ? 'readwrite' : 'readonly');
       const log = tx.objectStore(store);
       const read = log.getAll();
-      const next = createCore();
+      let next = createCore();
       let result, failure;
       tx.onabort = () => reject(failure ?? tx.error ?? new Error('Gravação interrompida'));
       tx.oncomplete = () => {
@@ -64,11 +75,25 @@ export async function openExperimentalCore() {
       read.onsuccess = () => {
         try {
           const entries = read.result;
-          entries.forEach((entry, i) => {
-            check(entry?.version === 1, 'Versão de registro incompatível');
-            check(entry.crc === checksum(entry), 'Registro corrompido');
-            check(apply(next, entry, i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
-          });
+          replay(entries, next);
+          if (action === 'export') {
+            result = entries;
+            return;
+          }
+          if (action === 'restore') {
+            // Só estender um diário comum. Nunca apagar ou mesclar linhas divergentes.
+            const incoming = args[0];
+            const common = Math.min(entries.length, incoming.length);
+            for (let i = 0; i < common; i++) {
+              check(JSON.stringify(entries[i]) === JSON.stringify(incoming[i]),
+                'Conflito de identificadores ou histórico divergente');
+            }
+            const suffix = incoming.slice(common);
+            suffix.forEach(entry => log.add(entry));
+            if (suffix.length) next = replay(incoming);
+            result = suffix.length;
+            return;
+          }
           if (!action) return;
           const entry = { version: 1, sequence: entries.length + 1, action, args };
           result = apply(next, entry, entry.sequence);
@@ -89,6 +114,12 @@ export async function openExperimentalCore() {
     throw error;
   }
   return {
+    exportBackup: async () => encodeBackup(name, await transact('export')),
+    async importBackup(text) {
+      const entries = await decodeBackup(text);
+      replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
+      return transact('restore', entries);
+    },
     register: manifest => transact('register', manifest),
     activate: id => transact('activate', id),
     startSession: (id, content = null, session = crypto.randomUUID()) =>
