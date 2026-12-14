@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email.matches('^[a-z0-9]+@example[.]invalid$');
+    }
+    function id(v) {
+      return v is string && v.size() <= 128 && v.matches('^[a-z0-9][a-z0-9._:-]*$');
+    }
+    function uuid(v) {
+      return v is string && v.matches('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$');
+    }
+    function score(a) {
+      return (a.result in ['ungraded','abandoned'] &&
+          a.get('score',null) == null && a.get('maxScore',null) == null)
+        || (a.score is number && a.maxScore is number && a.maxScore > 0 && a.maxScore <= 1000000 &&
+          ((a.result == 'correct' && a.score == a.maxScore) ||
+           (a.result == 'incorrect' && a.score == 0) ||
+           (a.result == 'partial' && a.score > 0 && a.score < a.maxScore)));
+    }
+    function valid(a, key) {
+      return a.keys().hasOnly(['schemaVersion','attemptId','sessionId','gameId','gameVersion',
+        'exerciseId','disciplineId','contentId','occurredAt','result','score','maxScore',
+        'activeSeconds','skillId','helpUsed','bloom','errorTags','rubricVersion'])
+        && a.schemaVersion == 1 && a.attemptId == key && uuid(key) && uuid(a.sessionId)
+        && id(a.gameId) && id(a.exerciseId) && id(a.disciplineId) && id(a.contentId)
+        && a.gameVersion.matches('^[0-9]{1,8}[.][0-9]{1,8}[.][0-9]{1,8}$')
+        && a.occurredAt is timestamp && score(a)
+        && (a.get('activeSeconds',null) == null ||
+          (a.activeSeconds is number && a.activeSeconds >= 0 && a.activeSeconds <= 86400))
+        && (a.get('skillId',null) == null || id(a.skillId))
+        && (a.get('helpUsed',null) == null || a.helpUsed is bool)
+        && a.get('bloom',null) in [null,'recordar','compreender','aplicar','analisar','avaliar','criar']
+        && (a.get('rubricVersion',null) == null || (a.rubricVersion is int && a.rubricVersion > 0))
+        && (a.get('errorTags',null) == null || (a.errorTags is list && a.errorTags.size() <= 4
+          && (a.errorTags.size()<1 || id(a.errorTags[0])) && (a.errorTags.size()<2 || id(a.errorTags[1]))
+          && (a.errorTags.size()<3 || id(a.errorTags[2])) && (a.errorTags.size()<4 || id(a.errorTags[3]))));
+    }
+    match /users/{uid}/attempts/{key} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && valid(request.resource.data,key);
+    }
+    match /users/{uid}/settings/plan {
+      allow get: if owner(uid);
+      allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['weekly','immediate','mode'])
+        && request.resource.data.weekly is int && request.resource.data.weekly >= 0 && request.resource.data.weekly <= 10080
+        && request.resource.data.immediate is int && request.resource.data.immediate >= 0
+        && request.resource.data.immediate <= 1440 && request.resource.data.mode in ['general','discipline','free'];
+    }
+  }
+}

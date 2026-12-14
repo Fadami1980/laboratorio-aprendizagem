@@ -1,0 +1,6 @@
+#!/bin/sh
+# Requer Firebase CLI, Java, Chromium e Playwright para Python.
+set -eu
+cd "$(dirname "$0")/.."
+exec firebase emulators:exec --config emuladores/firebase.json --project demo-sgpa \
+  --only auth,firestore 'node tests/seguranca.mjs && python3 -B tests/sincronizacao.py'
