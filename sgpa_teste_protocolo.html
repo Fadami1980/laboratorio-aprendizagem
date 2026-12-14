@@ -9,7 +9,7 @@ const SGPA = (()=>{
  const id=v=>requiredText(v)&&/^[a-z0-9][a-z0-9._:-]*$/.test(v);
  const version=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
  const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
- const arrayOf=(v,p)=>Array.isArray(v)&&v.every(p);
+ const arrayOf=(v,p)=>Array.isArray(v)&&Array.from(v).every(p);
  const finite=v=>typeof v==='number'&&Number.isFinite(v);
  const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v.replace(/(?<!\.\d{3})Z$/,'.000Z');
  const clone=v=>JSON.parse(JSON.stringify(v));
@@ -59,6 +59,13 @@ function runTests(){
  const port={...mat,gameId:'port.teste.segmentacao',title:'Segmentação — fictício',disciplineId:'portugues',contentIds:['port.teste.hiato'],keywords:['silabas'],mechanic:'segmentacao',evaluationProfile:'port.teste.v1',capabilities:['partial_score','error_tags']};
  const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  const event=(m,n,extra={})=>({schemaVersion:1,attemptId:uid(n),sessionId:uid(100),gameId:m.gameId,gameVersion:m.gameVersion,exerciseId:m.contentIds[0]+'.001',disciplineId:m.disciplineId,contentId:m.contentIds[0],result:'correct',score:1,maxScore:1,occurredAt:'2026-12-14T12:00:00Z',...extra});
+ test('Listas com posições vazias são recusadas sem gravar dados',()=>{
+  const isolated=SGPA.createLab();
+  rejected(()=>isolated.register({...mat,contentIds:Array(1)}));
+  isolated.register(mat);
+  rejected(()=>isolated.record(event(mat,1,{errorTags:Array(1)})));
+  assert(isolated.count()===0);
+ });
  test('Manifesto válido: novo jogo inicia inativo',()=>assert(lab.register(mat)==='inativo'));
  test('Manifesto inválido e versão incompatível são recusados',()=>{rejected(()=>lab.register({...mat,gameId:'mat.invalido',contentIds:[]}));rejected(()=>lab.register({...mat,gameId:'mat.v2',protocolVersion:2}))});
  test('ID de jogo duplicado é recusado',()=>rejected(()=>lab.register(mat)));
