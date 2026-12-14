@@ -1,0 +1,30 @@
+import { check, uuid } from './validacao.mjs';
+
+export function createSessions() {
+  const sessions = new Map();
+
+  function transition(id, allowed, next) {
+    const session = sessions.get(id);
+    check(session && allowed.includes(session.state), 'Transição de sessão inválida');
+    session.state = next;
+    return next;
+  }
+
+  return {
+    startSession(gameId, contentId, sessionId = crypto.randomUUID()) {
+      check(uuid(sessionId) && !sessions.has(sessionId), 'ID de sessão inválido ou repetido');
+      sessions.set(sessionId, { gameId, contentId, state: 'ativa' });
+      return sessionId;
+    },
+    pauseSession: id => transition(id, ['ativa'], 'pausada'),
+    resumeSession: id => transition(id, ['pausada'], 'ativa'),
+    endSession: id => transition(id, ['ativa', 'pausada'], 'encerrada'),
+    checkActive(event) {
+      const session = sessions.get(event.sessionId);
+      check(session?.state === 'ativa', 'Sessão ausente ou inativa');
+      check(session.gameId === event.gameId, 'Jogo diferente da sessão');
+      check(session.contentId == null || session.contentId === event.contentId,
+        'Conteúdo diferente da sessão');
+    }
+  };
+}
