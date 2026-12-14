@@ -1,10 +1,11 @@
 import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
 import { legacyCommands, legacyReplay } from './migracao.mjs';
 import { createReplayCore } from './nucleo.mjs';
-import { check } from './validacao.mjs';
+import { check, validateAttempt } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
+  ['confirmed',1], ['planRevision',3],
   ['discover',2], ['archive',1],
   ['configurePlan',1], ['startBlock',2], ['finishBlock',2],
   ['legacySnapshot', 1], ['legacyAttempt', 1], ['register', 1], ['activate', 1], ['startSession', 3],
@@ -35,8 +36,47 @@ function apply(core, entry, sequence) {
 }
 
 function replay(entries) {
-  let history;
-  const core = createReplayCore(insert => { history = legacyReplay(insert); });
+  let history, accept;
+  const local = createReplayCore(insert => {
+    history = legacyReplay(insert);
+    accept = insert;
+  });
+  // A fila é uma projeção do próprio diário: não há segunda escrita local.
+  const pending = new Map();
+  let dirty = false, revision = null, generation = 0;
+  const core = {
+    ...local,
+    record(event) {
+      const result = local.record(event);
+      if (result !== 'reenvio') pending.set(event.attemptId,event);
+      return result;
+    },
+    confirmed(events) {
+      let changed = false;
+      for (const event of events) {
+        // Evidência remota não cria sessões nem ativa provedores neste aparelho.
+        validateAttempt(event,{...event,contentIds:[event.contentId]});
+        const added = accept(event) !== 'reenvio';
+        if (pending.delete(event.attemptId) || added) changed = true;
+      }
+      return changed ? 'atualizado' : 'inalterado';
+    },
+    configurePlan(value) {
+      local.configurePlan(value);
+      generation++;
+      dirty = true;
+    },
+    planRevision(expected, remote, keepLocal) {
+      check(expected === generation, 'Configuração local alterada. Reenvie.');
+      if (!keepLocal && !dirty && revision === remote.revision) return 'inalterado';
+      if (!keepLocal && remote.value) local.configurePlan(remote.value);
+      revision = remote.revision;
+      dirty = keepLocal;
+      generation++;
+    },
+    outbox: () => structuredClone({pending:[...pending.values()],dirty,revision,generation,
+      value:local.planning().availability})
+  };
   const actions = { ...core, ...history };
   entries.forEach((entry, i) => {
     check(entry?.version === 1, 'Versão de registro incompatível');
@@ -61,9 +101,10 @@ function open(name) {
   });
 }
 
-export async function openExperimentalCore({ restoreLab = false } = {}) {
+export async function openExperimentalCore({ restoreLab = false, account = null } = {}) {
   const name = restoreLab ? recovery : laboratory;
-  const db = await open(name);
+  check(account === null || (typeof account === 'string' && /^[a-zA-Z0-9_-]+$/.test(account)), 'Conta inválida');
+  const db = await open(account ? 'demo-sgpa-integrado-'+account : name);
   let projection;
 
   // A mesma transação serializa abas e impede que uma leitura antiga substitua dados.
@@ -137,6 +178,11 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
       replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
       return transact('restore', entries);
     },
+    ...(account ? {
+      outbox: () => projection.outbox(),
+      confirmed: events => transact('confirmed',events),
+      planRevision: (...args) => transact('planRevision',...args)
+    } : {}),
     planning: () => projection.planning(),
     configurePlan: value => transact('configurePlan', value),
     startBlock: task => transact('startBlock', task, crypto.randomUUID()),
@@ -155,7 +201,11 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
     endSession: id => transact('endSession', id),
     record: event => transact('record', event),
     count: () => projection.count(),
-    byContent: id => projection.byContent(id),
+    byContent(id) {
+      const events = projection.byContent(id);
+      return account ? events.sort((a,b) => Date.parse(a.occurredAt)-Date.parse(b.occurredAt) ||
+        (a.attemptId < b.attemptId ? -1 : a.attemptId === b.attemptId ? 0 : 1)) : events;
+    },
     refresh: () => transact(),
     close: () => db.close()
   };

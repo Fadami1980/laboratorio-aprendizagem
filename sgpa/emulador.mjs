@@ -84,3 +84,9 @@ export function emulator({uid,token}) {
     }
   };
 }
+
+export async function resume(token) {
+  const data = await request(auth+'lookup?key=demo-sgpa',null,'POST',{idToken:token});
+  if (!data.users?.[0]?.localId) throw Error('Entre novamente');
+  return {uid:data.users[0].localId,token};
+}

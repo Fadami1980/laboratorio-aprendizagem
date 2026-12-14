@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 url = 'http://127.0.0.1:18761/'
 assets = {url+str(p.relative_to(ROOT)): p.read_bytes()
           for folder in ('sgpa', 'experimental') for p in (ROOT/folder).iterdir()
-          if p.suffix in ('.mjs','.html')}
+          if p.suffix in ('.mjs','.html','.json')}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):

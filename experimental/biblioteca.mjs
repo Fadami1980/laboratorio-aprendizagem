@@ -1,5 +1,5 @@
 import { loadCatalog, inventory, coverage, search } from '../sgpa/catalogo.mjs';
-import { openExperimentalCore } from '../sgpa/persistencia.mjs';
+import { workspace } from './conta.mjs';
 import { buildPlan } from '../sgpa/geral.mjs';
 import { recommend, summarizeProgress } from '../sgpa/matematica.mjs';
 
@@ -39,7 +39,8 @@ function planner(core,topics,rows) {
 }
 
 async function init() {
-  const core = await openExperimentalCore();
+  let ready = false;
+  const core = await workspace(() => { if (ready) draw(); });
   const data = await loadCatalog(core);
   const filters = {query:el('query')};
   for (const [key,label] of Object.entries(labels)) {
@@ -118,6 +119,7 @@ async function init() {
   el('search').onsubmit=e=>e.preventDefault();
   el('search').onreset=()=>queueMicrotask(draw);
   window.addEventListener('pageshow',e=>{if(e.persisted) location.reload();});
+  ready = true;
   draw();
 }
 init().catch(()=>{el('notice').textContent='Catálogo indisponível. Confira os arquivos e recarregue. Histórico preservado.';});

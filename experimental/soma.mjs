@@ -3,7 +3,7 @@ import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
 import { selectExercise } from '../sgpa/matematica.mjs';
 import { renderMath } from './painel.mjs';
-import { openExperimentalCore } from '../sgpa/persistencia.mjs';
+import { workspace } from './conta.mjs';
 
 const el = id => document.getElementById(id);
 const manifest = JSON.parse(el('learning-meta').textContent);
@@ -171,7 +171,11 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('visibilitychange', controls);
 perform(async () => {
-  core = await openExperimentalCore();
+  core = await workspace(() => {
+    if (!renderPlan) return;
+    if (session) stats();
+    else menu(el('status').textContent);
+  });
   const data = await loadCatalog(core);
   const entry = data.valid.find(r => r.manifest.gameId === gameId);
   if (!entry || JSON.stringify(entry.manifest) !== JSON.stringify(manifest) ||
