@@ -1,3 +1,5 @@
+import { setupPlanner } from './planejamento.mjs';
+let renderPlan, limit;
 import { selectExercise } from '../sgpa/matematica.mjs';
 import { renderMath } from './painel.mjs';
 import { openExperimentalCore } from '../sgpa/persistencia.mjs';
@@ -20,9 +22,16 @@ function tick() {
   const now = performance.now();
   if (running() && now-action < 60000) elapsed += Math.min(1.25,(now-last)/1000);
   last = now;
+  if (limit) elapsed = Math.min(elapsed, Math.max(0,limit-total));
   el('time').textContent = 'Ativo · '+(total+elapsed).toFixed(1)+' s';
 }
-setInterval(tick, 100);
+function expired() {
+  return limit && total+elapsed >= limit-1e-8;
+}
+setInterval(() => {
+  tick();
+  if (running() && expired()) finish();
+}, 100);
 document.addEventListener('visibilitychange', resetClock);
 
 function controls() {
@@ -49,6 +58,8 @@ async function perform(task) {
 
 function menu(message) {
   session = null;
+  limit = null;
+  renderPlan();
   el('play').hidden = true;
   el('menu').hidden = false;
   const active = core.gameStatus(gameId) === 'ativo';
@@ -72,6 +83,9 @@ function next() {
 }
 function show(current) {
   session = current;
+  limit = core.planning().blocks.find(b => b.sessionId === current.sessionId)?.duration;
+  el('status').textContent = limit ? 'Bloco planejado · '+limit+' s' : 'Treino livre';
+  el('end').textContent = limit ? 'Voltar ao plano' : 'Encerrar sessão';
   el('menu').hidden = true;
   el('play').hidden = false;
   el('mode').textContent = current.contentId ? 'Dirigido · Soma' : 'Livre · Soma';
@@ -100,15 +114,20 @@ el('pause').onclick = () => perform(async () => {
   el('exercise').hidden = pause;
   el('status').textContent = pause ? 'Sessão pausada.' : 'Sessão retomada.';
 });
-el('end').onclick = () => perform(async () => {
-  await core.endSession(session.sessionId);
+function finish() {
+  perform(async () => {
+  if (limit) await core.finishBlock(session.sessionId,Math.round(elapsed*100)/100);
+  else await core.endSession(session.sessionId);
   el('exercise').hidden = false;
-  menu('Sessão encerrada. '+el('stats').textContent+' · '+total.toFixed(2)+' s');
-});
+  menu('Sessão encerrada. '+el('stats').textContent+' · '+(total+(limit ? elapsed : 0)).toFixed(2)+' s');
+  });
+}
+el('end').onclick = finish;
 
 function enter(key) {
   if (!running()) return;
   tick();
+  if (expired()) return finish();
   action = last;
   const field = el('answer');
   if (key === 'Backspace') {
@@ -153,6 +172,7 @@ document.addEventListener('visibilitychange', controls);
 perform(async () => {
   core = await openExperimentalCore();
   if (core.gameStatus(gameId) === 'ausente') await core.register(manifest);
+  renderPlan = setupPlanner(core,manifest,perform,show);
   const current = core.openSession(gameId);
   if (!current) return menu('Laboratório local · SGPA/1');
   if (current.state === 'ativa') current.state = await core.pauseSession(current.sessionId);

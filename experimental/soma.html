@@ -27,6 +27,11 @@ output{color:#006758}
 dd{margin:0;text-align:right;font-weight:650}
 #reason{padding:12px;background:#edf5f4;border-radius:10px}
 small{display:block;color:#435c66;line-height:1.5}
+#planner{border-block:1px solid #bdd5d1;margin-top:18px;padding-bottom:16px}
+#planner label{display:block;flex:1;min-width:0;font-weight:600;font-size:.9rem}
+input,select{box-sizing:border-box;width:100%;min-height:46px;padding:8px;border:1px solid #81aaa5;border-radius:9px;background:white;color:inherit;font:1rem system-ui;margin:6px 0}
+#task{background:#e8f4f2;padding:14px;border-radius:12px;line-height:1.5}
+#progress{white-space:pre-line}
 </style>
 <main>
 <header>SGPA · LABORATÓRIO <span>MATEMÁTICA</span></header>
@@ -37,6 +42,24 @@ small{display:block;color:#435c66;line-height:1.5}
 <button id="activate" class="primary">Ativar Soma</button>
 <button id="free" class="primary">Treino livre</button>
 <button id="guided">Treino dirigido · Soma</button>
+<form id="planner">
+<h2>Administrador Geral</h2>
+<label>Modo<select id="scope">
+<option value="general">Plano geral</option>
+<option value="discipline">Disciplina única · Matemática</option>
+<option value="free">Treinamento livre</option>
+</select></label>
+<div class="row">
+<label>Plano de hoje (min)<input id="immediate" type="number" min="0" max="1440" required></label>
+<label>Semana (min)<input id="weekly" type="number" min="0" max="10080" required></label>
+</div>
+<small>Limites totais, incluindo o tempo já usado. Semana de segunda a domingo. Treino livre fora do plano conta na semana.</small>
+<button type="submit" id="replan">Replanejar</button>
+<p id="budget"></p><p id="progress"></p>
+<p id="task" role="status"></p>
+<button type="button" id="startTask" class="primary" hidden>Iniciar tarefa</button>
+<small>Experimental · prioridade por urgência, até um bloco por conteúdo por dia. Sem pesos estratégicos. Apenas Soma disponível. Sem editais ou sincronização em nuvem.</small>
+</form>
 <h2>Desempenho em Soma</h2>
 <dl id="metrics"></dl>
 <small>A aquisição inicial é uma etapa da prática. O indicador não comprova domínio consolidado. Perfil experimental sem validação científica.</small>

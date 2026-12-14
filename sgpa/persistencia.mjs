@@ -5,6 +5,7 @@ import { check } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
+  ['configurePlan',1], ['startBlock',2], ['finishBlock',2],
   ['legacySnapshot', 1], ['legacyAttempt', 1], ['register', 1], ['activate', 1], ['startSession', 3],
   ['pauseSession', 1], ['resumeSession', 1], ['endSession', 1], ['record', 1]
 ]);
@@ -27,6 +28,7 @@ function apply(core, entry, sequence) {
   const { action, args } = entry;
   check(entry.sequence === sequence && arity.has(action) &&
     Array.isArray(args) && args.length === arity.get(action), 'Registro inválido');
+  if (action === 'startBlock') check(typeof args[1] === 'string', 'Bloco sem sessão');
   if (action === 'startSession') check(typeof args[2] === 'string', 'Sessão sem ID');
   return core[action](...args);
 }
@@ -134,6 +136,10 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
       replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
       return transact('restore', entries);
     },
+    planning: () => projection.planning(),
+    configurePlan: value => transact('configurePlan', value),
+    startBlock: task => transact('startBlock', task, crypto.randomUUID()),
+    finishBlock: (id, residual) => transact('finishBlock', id, residual),
     gameStatus: id => projection.gameStatus(id),
     openSession: id => projection.openSession(id),
     register: manifest => transact('register', manifest),

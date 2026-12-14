@@ -4,6 +4,8 @@ import { createSessions } from './sessoes.mjs';
 
 function build(sessions, bindHistory) {
   const games = new Map();
+  const blocks = new Map();
+  let availability = null;
   const attempts = createAttempts();
   bindHistory?.(event => attempts.record(event, () => {}));
 
@@ -41,6 +43,30 @@ function build(sessions, bindHistory) {
       check(contentId === null || provider.manifest.contentIds.includes(contentId),
         'Conteúdo indisponível');
       return sessions.startSession(gameId, contentId, sessionId);
+    },
+    planning: () => structuredClone({availability, blocks:[...blocks.values()]}),
+    configurePlan(value) {
+      check([value.immediate, value.weekly].every(n => Number.isFinite(n) && n >= 0) &&
+        ['general','discipline','free'].includes(value.mode), 'Plano inválido');
+      availability = structuredClone(value);
+    },
+    startBlock(task, sessionId) {
+      const provider = game(task.gameId);
+      check(provider.active && provider.manifest.disciplineId === task.disciplineId &&
+        provider.manifest.contentIds.includes(task.contentId) &&
+        provider.manifest.capabilities.includes('directed'), 'Provedor indisponível');
+      check(Number.isFinite(task.target) && task.target >= task.duration && task.duration > 0 &&
+        Number.isFinite(task.duration) && typeof task.date === 'string' &&
+        new Date(task.date).toISOString().slice(0,10) === task.date, 'Bloco inválido');
+      sessions.startSession(task.gameId,task.contentId,sessionId);
+      blocks.set(sessionId, {...structuredClone(task),sessionId,residual:0});
+      return sessionId;
+    },
+    finishBlock(id, residual) {
+      check(blocks.has(id) && Number.isFinite(residual) && residual >= 0 &&
+        residual <= blocks.get(id).duration, 'Tempo inválido');
+      sessions.endSession(id);
+      blocks.get(id).residual = residual;
     },
     openSession: sessions.openSession,
     pauseSession: sessions.pauseSession,
