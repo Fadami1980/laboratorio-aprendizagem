@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Teste de conexão Firebase</title><style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101722;color:#edf4fc}*{box-sizing:border-box}body{margin:0}main{max-width:650px;margin:32px auto;padding:18px}h1{font-size:clamp(24px,5vw,34px);margin:8px 0}p{line-height:1.5;color:#b7c5d6}section{background:#1b2736;border:1px solid #344458;border-radius:16px;padding:18px;margin:18px 0}button,a{font:inherit}button{display:block;width:100%;margin:10px 0;padding:15px;border:1px solid #42556b;border-radius:10px;background:#253545;color:#edf4fc;cursor:pointer}button.primary{background:#83d3ba;color:#102722;font-weight:700}button:disabled{opacity:.45;cursor:default}a{color:#83d3ba}#log{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}small{color:#b7c5d6}.ok{color:#83d3ba}.bad{color:#ffb4ab}
+</style></head><body><main><small>LABORATÓRIO · SINCRONIZAÇÃO</small><h1>Teste de conexão Firebase</h1><p>Esta página usa apenas um documento de diagnóstico. Não lê nem modifica seu histórico de aprendizagem.</p><section><strong id="status">Carregando Firebase…</strong><button id="login" class="primary" disabled>Entrar com Google</button><button id="write" disabled>1. Gravar e conferir teste na nuvem</button><button id="read" disabled>2. Ler teste salvo na nuvem</button><button id="deny" disabled>3. Sair e verificar bloqueio de acesso</button><div id="log" aria-live="polite"></div></section><a href="./index.html">← Voltar ao administrador</a></main><script type="module">
+const el=id=>document.getElementById(id);
+const log=(msg,ok=true)=>{const p=document.createElement('div');p.className=ok?'ok':'bad';p.textContent=msg;el('log').append(p);};
+try {
+const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut},{getFirestore,doc,setDoc,getDocFromServer,serverTimestamp}]=await Promise.all([
+ import('https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js'),
+ import('https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js'),
+ import('https://www.gstatic.com/firebasejs/12.11.0/firebase-firestore.js')
+]);
+const app=initializeApp({apiKey:'AIzaSyB9iEqHLPy3vENaIKjE_JGRCXnmcdU5HtE',authDomain:'estudos-ef49b.firebaseapp.com',projectId:'estudos-ef49b',storageBucket:'estudos-ef49b.firebasestorage.app',messagingSenderId:'250218831646',appId:'1:250218831646:web:bb994b9860e40be6fdf30f'});
+const auth=getAuth(app),db=getFirestore(app);let busy=false,ready=false;
+const ref=uid=>doc(db,'users',uid,'diagnostico','conexao');
+function ui(){const u=auth.currentUser;el('status').textContent=!ready?'Verificando sessão…':u?'Conta Google conectada':'Nenhuma conta conectada';el('login').disabled=!ready||busy||!!u;for(const id of ['write','read','deny'])el(id).disabled=!ready||busy||!u;}
+function run(fn){return async()=>{if(busy)return;busy=true;ui();try{await fn();}catch(e){log('Falha: '+(e.code||e.message||'erro desconhecido'),false);}finally{busy=false;ui();}};}
+onAuthStateChanged(auth,()=>{ready=true;ui();},e=>log('Falha na autenticação: '+e.code,false));
+el('login').onclick=run(async()=>{const provider=new GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await signInWithPopup(auth,provider);log('Login Google concluído.');});
+el('write').onclick=run(async()=>{const r=ref(auth.currentUser.uid),code=crypto.randomUUID();await setDoc(r,{code,createdAt:serverTimestamp()});const snap=await getDocFromServer(r);if(!snap.exists()||snap.data().code!==code)throw new Error('O registro lido não corresponde ao gravado.');log('Gravação e leitura no servidor: OK.');log('Código de teste: '+code);});
+el('read').onclick=run(async()=>{const snap=await getDocFromServer(ref(auth.currentUser.uid));if(!snap.exists()){log('Nenhum teste gravado ainda.',false);return;}log('Leitura no servidor: OK.');log('Código de teste: '+snap.data().code);});
+el('deny').onclick=run(async()=>{const r=ref(auth.currentUser.uid);await signOut(auth);try{await getDocFromServer(r);log('ATENÇÃO: leitura sem login não foi bloqueada.',false);}catch(e){if(e.code==='permission-denied')log('Leitura sem login bloqueada: OK.');else throw e;}});
+} catch(e){el('status').textContent='Não foi possível carregar o Firebase';log(e.code||e.message,false);}
+</script></body></html>
