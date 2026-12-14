@@ -67,6 +67,28 @@ export function emulator({uid,token}) {
       } while (page);
       return events;
     },
+    async entities() {
+      const docs=new Map();
+      for (const collection of ['preferences','sessions']) {
+        let page='';
+        do {
+          const data=await request(base+collection+'?pageSize=100&pageToken='+encodeURIComponent(page),token);
+          for (const doc of data.documents ?? []) {
+            const key=collection+'/'+doc.name.split('/').at(-1);
+            docs.set(key,{value:unpack(doc),revision:doc.updateTime});
+          }
+          page=data.nextPageToken;
+        } while (page);
+      }
+      return docs;
+    },
+    async writeEntity({key,value,revision}) {
+      if (!/^(sessions|preferences)\/[a-z0-9._:-]+$/.test(key)) throw Error('Caminho inválido');
+      const update={name:documents+'/users/'+uid+'/'+key,...documentBody(value)};
+      const currentDocument=revision ? {updateTime:revision} : {exists:false};
+      const result=await request(endpoint+':commit',token,'POST',{writes:[{update,currentDocument}]});
+      return {value:unpack(update),revision:result.writeResults[0].updateTime};
+    },
     async settings() {
       try {
         const doc = await request(base+'settings/plan',token);

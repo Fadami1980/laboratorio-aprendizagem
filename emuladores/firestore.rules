@@ -42,6 +42,40 @@ service cloud.firestore {
       allow read: if owner(uid);
       allow create: if owner(uid) && valid(request.resource.data,key);
     }
+    match /users/{uid}/preferences/{game} {
+      allow read: if owner(uid);
+      allow create, update: if owner(uid) && id(game)
+        && request.resource.data.keys().hasOnly(['gameId','gameVersion','state'])
+        && request.resource.data.gameId == game
+        && request.resource.data.gameVersion.matches('^[0-9]{1,8}[.][0-9]{1,8}[.][0-9]{1,8}$')
+        && request.resource.data.state in ['ativo','arquivado'];
+    }
+    function validSession(s,key) {
+      return s.keys().hasOnly(['sessionId','gameId','contentId','state','claim','blockId',
+          'taskId','disciplineId','date','duration','target','residual','reason','type'])
+        && uuid(key) && s.sessionId == key && id(s.gameId) && uuid(s.claim)
+        && (s.contentId == null || id(s.contentId))
+        && s.state in ['ativa','pausada','encerrada']
+        && s.residual is number && s.residual >= 0
+        && (s.state == 'encerrada' || s.residual == 0)
+        && ((s.blockId == null && s.residual == 0 &&
+          s.keys().hasOnly(['sessionId','gameId','contentId','state','claim','blockId','residual']))
+          || (s.blockId == key && id(s.disciplineId) && id(s.contentId)
+            && s.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && s.taskId == s.date + '/' + s.disciplineId + '/' + s.contentId
+            && s.duration is number && s.duration > 0 && s.target is number
+            && s.duration <= s.target && s.target <= 86400 && s.residual <= s.duration
+            && id(s.type) && s.reason is string && s.reason.size() <= 1024));
+    }
+    match /users/{uid}/sessions/{key} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && validSession(request.resource.data,key);
+      allow update: if owner(uid) && validSession(request.resource.data,key)
+        && resource.data.state != 'encerrada'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','claim','residual'])
+        && (request.resource.data.claim == resource.data.claim ||
+          (resource.data.state == 'pausada' && request.resource.data.state == 'ativa'));
+    }
     match /users/{uid}/settings/plan {
       allow get: if owner(uid);
       allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['weekly','immediate','mode'])

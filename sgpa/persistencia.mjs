@@ -1,3 +1,4 @@
+import { entities } from './entidades.mjs';
 import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
 import { legacyCommands, legacyReplay } from './migracao.mjs';
 import { createReplayCore } from './nucleo.mjs';
@@ -5,6 +6,7 @@ import { check, validateAttempt } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
+  ['entityRevision',4], ['claimSession',2],
   ['confirmed',1], ['planRevision',3],
   ['discover',2], ['archive',1],
   ['configurePlan',1], ['startBlock',2], ['finishBlock',2],
@@ -46,6 +48,7 @@ function replay(entries) {
   let dirty = false, revision = null, generation = 0;
   const core = {
     ...local,
+    ...entities(local),
     record(event) {
       const result = local.record(event);
       if (result !== 'reenvio') pending.set(event.attemptId,event);
@@ -179,6 +182,9 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
       return transact('restore', entries);
     },
     ...(account ? {
+      entities: () => projection.entities(),
+      entityRevision: (...args) => transact('entityRevision',...args),
+      claimSession: id => transact('claimSession',id,crypto.randomUUID()),
       outbox: () => projection.outbox(),
       confirmed: events => transact('confirmed',events),
       planRevision: (...args) => transact('planRevision',...args)

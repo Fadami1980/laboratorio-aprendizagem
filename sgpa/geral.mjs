@@ -15,12 +15,17 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
   const sessions = new Map();
   const progress = new Map();
   let used = 0, planned = 0;
-  for (const block of blocks) {
+  for (const block of [...blocks].sort((a,b)=>a.sessionId.localeCompare(b.sessionId))) {
     if (sessions.has(block.sessionId)) continue;
     sessions.set(block.sessionId, block);
     if (block.date !== date) continue;
     const key = pair(block);
-    if (!progress.has(key)) progress.set(key, {...block, done:0});
+    const prior = progress.get(key);
+    if (!prior) progress.set(key, {...block, done:0});
+    else if (prior.target !== block.target) {
+      prior.conflictingTargets = [...new Set([...(prior.conflictingTargets ?? [prior.target]),block.target])]
+        .sort((a,b)=>a-b);
+    }
   }
   // O tempo residual é só o da questão interrompida, nunca o total da sessão.
   function account(id, day, duration) {
@@ -42,7 +47,7 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
   let left = Math.max(0, Math.min(weeklyLeft, seconds(immediate*60-planned)));
   const tasks = [];
   const history = [...progress.values()].map(b => ({...b, done:seconds(b.done),
-    completed:seconds(b.done) >= b.target}));
+    completed:seconds(b.done) >= (b.conflictingTargets?.[0] ?? b.target)}));
   const result = {date, tasks, history, weeklyLeft, used:seconds(used), planned:seconds(planned)};
   if (mode === 'free') return result;
   // Heurística provisória: urgência informada, desempate pela ordem de entrada.
@@ -54,6 +59,7 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
     const key = pair(r);
     if (!gameId || assigned.has(key)) continue;
     const prior = progress.get(key);
+    if (prior?.conflictingTargets) continue;
     const min = r.minutesMin*60;
     const suggested = Math.min(r.minutesSuggested, r.minutesMax)*60;
     if (!(min > 0 && Number.isFinite(suggested) && suggested >= min)) continue;

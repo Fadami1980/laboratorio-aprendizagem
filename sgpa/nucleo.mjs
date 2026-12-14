@@ -66,6 +66,22 @@ function build(sessions, bindHistory) {
 
   return {
     ...api,
+    applyPreference({gameId,gameVersion,state}) {
+      check(['ativo','arquivado'].includes(state),'Preferência inválida');
+      const g=games.get(gameId);
+      if (!g || g.unavailable || g.manifest.gameVersion!==gameVersion) return;
+      g.active=state==='ativo';
+      g.archived=!g.active;
+    },
+    applySession(value,foreign,discardUnconfirmed) {
+      sessions.restore(value,foreign,discardUnconfirmed);
+      if (value.blockId) {
+        check(value.blockId===value.sessionId && value.duration>0 &&
+          value.target>=value.duration && value.residual>=0 &&
+          value.residual<=value.duration,'Bloco remoto inválido');
+        blocks.set(value.sessionId,structuredClone(value));
+      }
+    },
     activate(gameId) {
       const g = game(gameId);
       check(!g.unavailable, 'Jogo indisponível');
@@ -94,7 +110,8 @@ function build(sessions, bindHistory) {
         Number.isFinite(task.duration) && typeof task.date === 'string' &&
         new Date(task.date).toISOString().slice(0,10) === task.date, 'Bloco inválido');
       sessions.startSession(task.gameId,task.contentId,sessionId);
-      blocks.set(sessionId, {...structuredClone(task),sessionId,residual:0});
+      blocks.set(sessionId, {...structuredClone(task),sessionId,residual:0,blockId:sessionId,
+        taskId:[task.date,task.disciplineId,task.contentId].join('/')});
       return sessionId;
     },
     finishBlock(id, residual) {

@@ -36,7 +36,7 @@ setInterval(() => {
 document.addEventListener('visibilitychange', resetClock);
 
 function controls() {
-  for (const button of document.querySelectorAll('button:not(#retry)'))
+  for (const button of document.querySelectorAll('main button:not(#retry)'))
     button.disabled = busy || (button.parentElement === el('keys') && !running());
 }
 async function perform(task) {
@@ -50,7 +50,16 @@ async function perform(task) {
     busy = false;
     resetClock();
     controls();
-  } catch {
+  } catch (error) {
+    if (error.message.startsWith('Retomada') || error.message.startsWith('Aguarde')) {
+      busy = false;
+      controls();
+      if (!core.openSession(gameId)) {
+        el('exercise').hidden = false;
+        menu('Sessão transferida ou encerrada em outro dispositivo.');
+      } else el('status').textContent = error.message;
+      return;
+    }
     el('status').textContent = 'Operação não confirmada. Tente novamente antes de sair.';
     el('retry').hidden = false;
     el('retry').onclick = () => { busy = false; perform(task); };
@@ -173,8 +182,18 @@ document.addEventListener('visibilitychange', controls);
 perform(async () => {
   core = await workspace(() => {
     if (!renderPlan) return;
-    if (session) stats();
-    else menu(el('status').textContent);
+    const current = core.openSession(gameId);
+    if (session && !current && !busy) {
+      el('exercise').hidden = false;
+      menu('Sessão encerrada ou transferida em outro dispositivo.');
+    } else if (session) stats();
+    else if (current?.state==='pausada' && !busy) {
+      show(current);
+      el('exercise').hidden = true;
+      el('pause').textContent = 'Retomar';
+      el('status').textContent = 'Sessão pausada. Retomada requer conexão.';
+      controls();
+    } else menu(el('status').textContent);
   });
   const data = await loadCatalog(core);
   const entry = data.valid.find(r => r.manifest.gameId === gameId);
@@ -185,7 +204,8 @@ perform(async () => {
   }
   renderPlan = setupPlanner(core,manifest,perform,show);
   const current = core.openSession(gameId);
-  if (!current) return menu('Laboratório local · SGPA/1');
+  if (!current) return menu(core.entities?.().some(r=>r.foreign && r.value.gameId===gameId)
+    ? 'Sessão ativa em outro dispositivo. Pause lá antes de transferir.' : 'Laboratório local · SGPA/1');
   if (current.state === 'ativa') current.state = await core.pauseSession(current.sessionId);
   show(current);
   el('exercise').hidden = true;

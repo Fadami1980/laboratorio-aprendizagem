@@ -62,3 +62,15 @@ test('G02 · evidência ausente difere de resposta errada',()=>{
   assert.equal(error.sampleSize,1);
   assert.equal(error.type,'relearning');
 });
+
+test('Metas concorrentes preservam conclusão e suspendem nova alocação',()=>{
+  const blocks=[block,{...block,sessionId:'z',target:120}];
+  const calculate=rows=>plan({blocks:rows,attempts:[event,event]});
+  const result=calculate(blocks);
+  assert.deepEqual(result,calculate([...blocks].reverse()));
+  assert.equal(result.planned,120);
+  assert.equal(result.history.length,1);
+  assert.equal(result.history[0].completed,true);
+  assert.deepEqual(result.history[0].conflictingTargets,[120,480]);
+  assert.ok(!result.tasks.some(t=>t.disciplineId==='a'));
+});

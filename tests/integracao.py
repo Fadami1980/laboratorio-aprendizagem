@@ -38,6 +38,7 @@ async def play(page, correct=True, planned=False):
     await page.keyboard.type(str(n) if correct else '0'*len(str(n)) if n else '1')
     await expect(page.locator('#status')).to_contain_text('salva localmente')
     await page.click('#end')
+    await expect(page.locator('#play')).to_be_hidden()
 
 
 async def summary(page):
@@ -81,11 +82,16 @@ async def run(p):
     for page in pages:
         await page.click('#activate')
         await expect(page.locator('#free')).to_be_visible()
+        await expect(page.locator('#network')).to_have_text('sincronizado', timeout=15000)
 
+    accepted = set()
     async def lose(route):
         if route.request.method == 'PATCH':
             reply = await route.fetch()
-            assert reply.ok
+            if reply.ok:
+                accepted.add(route.request.url)
+            else:
+                assert route.request.url in accepted and reply.status in (403,409)
         await route.abort()
     await a.route(firestore, lose)
     await play(a)
@@ -149,12 +155,12 @@ async def run(p):
     await expect(a.locator('#weekly')).to_have_value('200')
     print('D06 OK')
 
-    # O vínculo com a tarefa só existe no aparelho que iniciou o bloco.
+    # Etapa 20: ambos recuperam o mesmo vínculo, sem duplicar o bloco.
     await play(a,planned=True)
     await expect(a.locator('#network')).to_have_text('sincronizado')
     await send(b)
     await expect(a.locator('#progress')).to_contain_text('Interrompida')
-    await expect(b.locator('#progress')).to_have_text('')
+    await expect(b.locator('#progress')).to_have_text(await a.inner_text('#progress'))
     progress = await a.inner_text('#progress')
     await send(a)
     await expect(a.locator('#progress')).to_have_text(progress)

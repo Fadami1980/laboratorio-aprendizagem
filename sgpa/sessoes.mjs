@@ -11,8 +11,14 @@ export function createSessions() {
   }
 
   return {
+    restore({sessionId,gameId,contentId,state},foreign,discardUnconfirmed) {
+      check(uuid(sessionId) && ['ativa','pausada','encerrada'].includes(state),'Sessão inválida');
+      const old=sessions.get(sessionId);
+      check(discardUnconfirmed || !old || old.state !== 'encerrada' || state === 'encerrada','Sessão encerrada');
+      sessions.set(sessionId,{gameId,contentId,state,foreign});
+    },
     openSession(gameId) {
-      const entry = [...sessions].reverse().find(([, s]) => s.gameId === gameId && s.state !== "encerrada");
+      const entry = [...sessions].reverse().find(([, s]) => s.gameId === gameId && !s.foreign && s.state !== "encerrada");
       return entry ? { sessionId: entry[0], ...entry[1] } : null;
     },
     startSession(gameId, contentId, sessionId = crypto.randomUUID()) {
@@ -25,7 +31,7 @@ export function createSessions() {
     endSession: id => transition(id, ['ativa', 'pausada'], 'encerrada'),
     checkActive(event) {
       const session = sessions.get(event.sessionId);
-      check(session?.state === 'ativa', 'Sessão ausente ou inativa');
+      check(!session?.foreign && session?.state === 'ativa', 'Sessão ausente ou inativa');
       check(session.gameId === event.gameId, 'Jogo diferente da sessão');
       check(session.contentId == null || session.contentId === event.contentId,
         'Conteúdo diferente da sessão');

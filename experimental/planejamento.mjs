@@ -21,7 +21,7 @@ export function setupPlanner(core, manifest, perform, launch) {
     el('budget').textContent = 'Plano usado hoje · '+time(plan.planned)+
       ' · Saldo semanal · '+time(plan.weeklyLeft);
     el('progress').textContent = plan.history.map(h =>
-      'Soma · '+(h.completed ? 'Concluída' : 'Interrompida')+' · '+time(h.done)+' de '+time(h.target)
+      'Soma · '+(h.completed ? 'Concluída' : 'Interrompida')+' · '+time(h.done)+' de '+(h.conflictingTargets ? 'metas em conflito · '+h.conflictingTargets.map(time).join(' / ') : time(h.target))
     ).join('\n');
     const task = plan.tasks[0];
     const free = settings.mode === 'free';

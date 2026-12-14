@@ -17,7 +17,7 @@ box.innerHTML = `
   </details>
   <div id="connected" hidden>
     <button id="send">Sincronizar agora</button> <button id="exit">Sair</button>
-    <small>Só respostas e disponibilidade/modo. Sessões, blocos e ativações ficam neste dispositivo.</small>
+    <small>Respostas, sessões, tarefas, preferências e plano no emulador. Pause antes de trocar de dispositivo.</small>
   </div>
   <div id="collision" hidden>
     <p id="differences"></p>
@@ -78,12 +78,22 @@ export async function workspace(redraw) {
     try {
       const conflict = await reconcile(core,remote);
       if (conflict) {
-        state('erro · conflito de configurações');
+        const session = conflict.key?.startsWith('sessions/');
+        el('mine').hidden = Boolean(session);
+        state(session ? 'erro · sessão alterada em outro dispositivo' : 'erro · conflito de configurações');
         el('collision').hidden=false;
-        el('differences').textContent='Local: '+describe(conflict.local.value)+'. Remoto: '+describe(conflict.current.value);
+        const describeEntity = v => v.gameId+' · '+v.state;
+        el('differences').textContent=conflict.key ?
+          'Local: '+describeEntity(conflict.local.value)+'. Remoto: '+describeEntity(conflict.current.value)+
+          (session ? '. Confirme o estado remoto para evitar uso simultâneo.' : '') :
+          'Local: '+describe(conflict.local.value)+'. Remoto: '+describe(conflict.current.value);
         const resolve = async keep => {
           el('collision').hidden=true;
-          try { await core.planRevision(conflict.local.generation,conflict.current,keep); }
+          try {
+            if (conflict.key) await core.entityRevision(conflict.key,conflict.local.generation,
+              conflict.current,keep?'keep':'resolve');
+            else await core.planRevision(conflict.local.generation,conflict.current,keep);
+          }
           catch { state('erro · configuração mudou'); }
           await send();
         };
@@ -91,7 +101,7 @@ export async function workspace(redraw) {
         el('theirs').onclick=()=>resolve(false);
       } else {
         const {pending,dirty} = core.outbox();
-        state(pending.length || dirty ? 'pendente' : 'sincronizado');
+        state(pending.length || dirty || core.entities().some(r=>r.dirty) || again ? 'pendente' : 'sincronizado');
       }
     } catch {
       state(navigator.onLine ? 'erro · tente reenviar' : 'pendente · sem conexão');
@@ -107,12 +117,30 @@ export async function workspace(redraw) {
   await send();
   initialized=true;
   function save(method) {
-    return async value=>{
-      const result = await method(value);
+    return async (...args)=>{
+      const result = await method(...args);
       state('pendente');
       void send();
       return result;
     };
   }
-  return {...core,record:save(core.record),configurePlan:save(core.configurePlan)};
+  const api = {...core};
+  for (const name of ['record','configurePlan','activate','archive','startSession','startBlock',
+    'pauseSession','endSession','finishBlock']) api[name]=save(core[name]);
+  api.resumeSession = async id => {
+    if (!navigator.onLine) throw Error('Retomada requer conexão');
+    // A reserva é durável, mas a sessão só fica ativa após confirmação da revisão.
+    if (running) throw Error('Aguarde a sincronização');
+    await send();
+    const current = () => core.entities().find(r=>r.key==='sessions/'+id);
+    if (current()?.value.state==='pausada') {
+      await core.claimSession(id);
+      await send();
+    }
+    const row=current();
+    if (!row || row.foreign || row.dirty || row.value.state!=='ativa')
+      throw Error('Retomada não confirmada');
+    return 'ativa';
+  };
+  return api;
 }

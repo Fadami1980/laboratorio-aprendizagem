@@ -3,4 +3,4 @@
 set -eu
 cd "$(dirname "$0")/.."
 exec firebase emulators:exec --config emuladores/firebase.json --project demo-sgpa \
-  --only auth,firestore 'node tests/seguranca.mjs && python3 -B tests/sincronizacao.py && python3 -B tests/integracao.py'
+  --only auth,firestore 'node tests/seguranca.mjs && python3 -B tests/sincronizacao.py && python3 -B tests/integracao.py && python3 -B tests/entidades.py'
