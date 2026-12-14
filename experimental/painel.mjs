@@ -1,0 +1,30 @@
+import { summarizeProgress, recommend } from '../sgpa/matematica.mjs';
+
+function accuracy({count, correct, rate}) {
+  return count ? Math.round(rate*100)+'% · '+correct+'/'+count : 'Não avaliado';
+}
+
+export function renderMath(events, providers) {
+  const s = summarizeProgress(events);
+  const [suggestion] = recommend(s, providers);
+  const metrics = document.getElementById('metrics');
+  metrics.replaceChildren();
+  const seconds = s.activeSeconds?.toLocaleString('pt-BR', {maximumFractionDigits:2});
+  for (const [label,value] of [
+    ['Precisão recente · até 50', accuracy(s.recent)],
+    ['Precisão acumulada', accuracy(s.accumulated)],
+    ['Aquisição inicial', s.acquired+' de 121'],
+    ['Revisões devidas', s.reviews],
+    ['Em aquisição com prática devida', s.due-s.reviews],
+    ['Tempo ativo acumulado', seconds == null ? 'Sem medida' : seconds+' s']
+  ]) {
+    const title = document.createElement('dt');
+    title.textContent = label;
+    const data = document.createElement('dd');
+    data.textContent = value;
+    metrics.append(title,data);
+  }
+  document.getElementById('reason').textContent = suggestion
+    ? suggestion.reason+' Sugestão de '+suggestion.minutesSuggested+' min.'
+    : providers.length ? 'Nenhuma revisão devida.' : 'Ative a Soma para receber uma sugestão.';
+}

@@ -52,7 +52,11 @@ def run(p, profile):
     page = launch(p, profile)
     expect(page.locator('#activate')).to_be_visible()
     expect(page.locator('#free')).to_be_hidden()
+    expect(page.locator('#metrics')).to_contain_text('Não avaliado')
+    expect(page.locator('#reason')).to_contain_text('Ative')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.click('#activate')
+    expect(page.locator('#reason')).to_contain_text('primeiras evidências')
     # Forçar 10 + 10 no primeiro sorteio para testar autoenvio de dois dígitos.
     page.evaluate('''() => {
       const random = Math.random;
@@ -127,6 +131,13 @@ def run(p, profile):
     page.reload()
     expect(page.locator('#free')).to_be_visible()
     expect(page.locator('#history')).to_have_text('Respostas salvas · 2')
+    expect(page.locator('#metrics dd').nth(0)).to_have_text('50% · 1/2')
+    expect(page.locator('#metrics dd').nth(1)).to_have_text('50% · 1/2')
+    expect(page.locator('#metrics dd').nth(2)).to_have_text('0 de 121')
+    assert attempts[0]['exerciseId'] == attempts[1]['exerciseId']
+    expect(page.locator('#metrics dd').nth(4)).to_have_text('1')
+    expect(page.locator('#reason')).to_contain_text('erros anteriores')
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.context.close()
     print('Soma OK')
 

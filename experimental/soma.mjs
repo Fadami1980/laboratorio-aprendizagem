@@ -1,3 +1,5 @@
+import { selectExercise } from '../sgpa/matematica.mjs';
+import { renderMath } from './painel.mjs';
 import { openExperimentalCore } from '../sgpa/persistencia.mjs';
 
 const el = id => document.getElementById(id);
@@ -9,37 +11,6 @@ const bank = Array.from({length:121}, (_, i) => {
 });
 let core, session, question, busy = false, elapsed = 0, total = 0, last, action;
 const history = () => core.byContent(contentId);
-const day = date => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-
-// Projeção transitória das regras de seleção e revisão da Soma v2.1.
-function select(events) {
-  const items = new Map();
-  for (const e of events) {
-    const date = day(new Date(e.occurredAt));
-    const s = items.get(e.exerciseId) ?? {stage:0, hits:0, errors:0, due:date};
-    if (e.result === 'incorrect') {
-      s.errors++;
-      s.stage = s.hits = 0;
-      s.due = date;
-    } else if (e.result === 'correct') {
-      if (!s.stage && ++s.hits >= 3) {
-        s.stage = 1;
-        s.due = date+1;
-      } else if (s.stage && s.due <= date) {
-        s.due = date + [1,1,6,14,24,45,90][Math.min(++s.stage,6)];
-      }
-    }
-    items.set(e.exerciseId,s);
-  }
-  const recent = events.filter(e => e.sessionId === session.sessionId).slice(-3);
-  const eligible = bank.filter(q => !recent.some(e => e.exerciseId === q.id));
-  const due = eligible.filter(q => items.get(q.id)?.due <= day(new Date()));
-  const unseen = eligible.filter(q => !items.has(q.id));
-  const pool = due.length ? due : unseen.length ? unseen : eligible;
-  return pool.map(q => ({q,score:(items.get(q.id)?.errors || 0)*2 + Math.random()*8}))
-    .sort((a,b) => b.score-a.score)[0].q;
-}
-
 function running() {
   return session?.state === 'ativa' && !busy && !document.hidden;
 }
@@ -81,6 +52,7 @@ function menu(message) {
   el('play').hidden = true;
   el('menu').hidden = false;
   const active = core.gameStatus(gameId) === 'ativo';
+  renderMath(history(), active ? [manifest] : []);
   el('activate').hidden = active;
   el('free').hidden = el('guided').hidden = !active;
   el('history').textContent = 'Respostas salvas · '+history().length;
@@ -92,7 +64,7 @@ function stats() {
   el('stats').textContent = 'Acertos · '+attempts.filter(e => e.score === 1).length+' de '+attempts.length;
 }
 function next() {
-  question = select(history());
+  question = selectExercise(bank, history(), session.sessionId);
   elapsed = 0;
   el('eq').textContent = question.text;
   el('answer').textContent = '';

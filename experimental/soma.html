@@ -23,6 +23,10 @@ output{color:#006758}
 #feedback,#status{text-align:center;min-height:1.5em;font-weight:600}
 #status{font-size:.9rem}
 #time{font-variant-numeric:tabular-nums}
+#metrics{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:.92rem}
+dd{margin:0;text-align:right;font-weight:650}
+#reason{padding:12px;background:#edf5f4;border-radius:10px}
+small{display:block;color:#435c66;line-height:1.5}
 </style>
 <main>
 <header>SGPA · LABORATÓRIO <span>MATEMÁTICA</span></header>
@@ -33,6 +37,10 @@ output{color:#006758}
 <button id="activate" class="primary">Ativar Soma</button>
 <button id="free" class="primary">Treino livre</button>
 <button id="guided">Treino dirigido · Soma</button>
+<h2>Desempenho em Soma</h2>
+<dl id="metrics"></dl>
+<small>A aquisição inicial é uma etapa da prática. O indicador não comprova domínio consolidado. Perfil experimental sem validação científica.</small>
+<p id="reason"></p>
 </section>
 <section id="play" hidden>
 <div class="row"><strong id="mode"></strong><span id="time"></span></div>
