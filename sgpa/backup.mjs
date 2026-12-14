@@ -3,7 +3,7 @@ import { check } from './validacao.mjs';
 export const laboratory = 'sgpa-laboratorio-ficticio';
 export const recovery = laboratory + '-restauracao';
 
-async function digest(payload) {
+export async function digest(payload) {
   const bytes = new TextEncoder().encode(payload);
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');

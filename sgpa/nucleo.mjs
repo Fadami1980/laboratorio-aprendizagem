@@ -2,9 +2,10 @@ import { check, validateManifest, validateAttempt } from './validacao.mjs';
 import { createAttempts } from './tentativas.mjs';
 import { createSessions } from './sessoes.mjs';
 
-function build(sessions) {
+function build(sessions, bindHistory) {
   const games = new Map();
   const attempts = createAttempts();
+  bindHistory?.(event => attempts.record(event, () => {}));
 
   function game(id) {
     check(games.has(id), 'Jogo não registrado');
@@ -49,3 +50,5 @@ function build(sessions) {
 export const createCore = () => build(createSessions());
 // Compatibilidade com os eventos simulados da prova original, sem ciclo de sessão.
 export const createLab = () => build(null);
+
+export const createReplayCore = bind => build(createSessions(), bind);

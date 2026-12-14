@@ -1,10 +1,11 @@
 import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
-import { createCore } from './nucleo.mjs';
+import { legacyCommands, legacyReplay } from './migracao.mjs';
+import { createReplayCore } from './nucleo.mjs';
 import { check } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
-  ['register', 1], ['activate', 1], ['startSession', 3],
+  ['legacySnapshot', 1], ['legacyAttempt', 1], ['register', 1], ['activate', 1], ['startSession', 3],
   ['pauseSession', 1], ['resumeSession', 1], ['endSession', 1], ['record', 1]
 ]);
 
@@ -30,12 +31,16 @@ function apply(core, entry, sequence) {
   return core[action](...args);
 }
 
-function replay(entries, core = createCore()) {
+function replay(entries) {
+  let history;
+  const core = createReplayCore(insert => { history = legacyReplay(insert); });
+  const actions = { ...core, ...history };
   entries.forEach((entry, i) => {
     check(entry?.version === 1, 'Versão de registro incompatível');
     check(Object.keys(entry).length === 5 && entry.crc === checksum(entry), 'Registro corrompido');
-    check(apply(core, entry, i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
+    check(apply(actions, entry, i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
   });
+  history.complete();
   return core;
 }
 
@@ -65,7 +70,7 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
       const tx = db.transaction(store, action ? 'readwrite' : 'readonly');
       const log = tx.objectStore(store);
       const read = log.getAll();
-      let next = createCore();
+      let next;
       let result, failure;
       tx.onabort = () => reject(failure ?? tx.error ?? new Error('Gravação interrompida'));
       tx.oncomplete = () => {
@@ -75,7 +80,7 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
       read.onsuccess = () => {
         try {
           const entries = read.result;
-          replay(entries, next);
+          next = replay(entries);
           if (action === 'export') {
             result = entries;
             return;
@@ -114,6 +119,15 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
     throw error;
   }
   return {
+    async migrateV21(text) {
+      const commands = await legacyCommands(text);
+      const entries = commands.map(([action, args], i) => {
+        const entry = { version: 1, sequence: i + 1, action, args };
+        return { ...entry, crc: checksum(entry) };
+      });
+      replay(entries);
+      return transact('restore', entries);
+    },
     exportBackup: async () => encodeBackup(name, await transact('export')),
     async importBackup(text) {
       const entries = await decodeBackup(text);
