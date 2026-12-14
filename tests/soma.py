@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[1]
 url = 'https://sgpa.invalid/'
 assets = {url + str(p.relative_to(root)): p.read_bytes()
           for folder in ('experimental', 'sgpa') for p in (root / folder).iterdir()
-          if p.suffix in ('.html', '.mjs')}
+          if p.suffix in ('.html', '.mjs', '.json')}
 
 
 def serve(route):

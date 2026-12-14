@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Biblioteca e currículo · SGPA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;padding:20px;max-width:1080px;color:#16333f;background:#f1f6f5;font:1rem/1.5 system-ui}
+header{font-size:.85rem;letter-spacing:.1em;font-weight:700;color:#096757}
+h1,h2,h3,p{margin:.5rem 0}
+h1{font-size:clamp(1.55rem,5vw,2.3rem)}
+h2{font-size:1.25rem}
+section,article,form{padding:18px;border-radius:16px;background:white;margin:14px 0}
+#plan{background:#123e43;color:white}
+#plan a{color:#a2f3d9}
+input,select,button,article a{display:block;border:1px solid #96b8b3;color:inherit;background:white;font:inherit;
+ border-radius:10px;min-height:46px;width:100%;padding:9px;margin-top:5px}
+button,article a{cursor:pointer;background:#086657;color:white;border:0;font-weight:600;text-align:center}
+article a{display:inline-block;text-decoration:none}
+button.secondary{background:#e4f0ee;color:#16333f}
+label{min-width:0;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+#filters{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));margin-top:12px}
+article{margin:0;overflow-wrap:anywhere;border:1px solid #d7e6e3}
+small{color:#385960}
+strong{color:#056457}
+summary{cursor:pointer;padding:10px 0;font-weight:650}
+details{margin:4px 0;padding-left:10px;border-left:2px solid #c7ded9}
+#notice{color:#913e10;overflow-wrap:anywhere}
+</style>
+<header>SGPA · LABORATÓRIO</header>
+<h1>Biblioteca e currículo</h1>
+<div id="notice" role="status">Carregando catálogo…</div>
+<section id="plan"><h2>Administrador Geral</h2><div id="suggestion"></div></section>
+<form id="search">
+<label>Buscar jogos e conteúdos<input type="search" id="query" placeholder="Ex.: adição, fonologia"></label>
+<div class="grid" id="filters"></div>
+<button class="secondary" type="reset">Limpar filtros</button>
+</form>
+<h2 id="count" aria-live="polite"></h2>
+<div class="grid" id="games"></div>
+<section><h2>Currículo</h2>
+<small>Explore os conteúdos por disciplina, tema e subtema. A situação filtra apenas os jogos da biblioteca.</small>
+<div id="tree"></div></section>
+<script type="module" src="./biblioteca.mjs"></script>
+</html>

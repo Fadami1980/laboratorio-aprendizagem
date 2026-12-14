@@ -5,6 +5,7 @@ import { check } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
+  ['discover',2], ['archive',1],
   ['configurePlan',1], ['startBlock',2], ['finishBlock',2],
   ['legacySnapshot', 1], ['legacyAttempt', 1], ['register', 1], ['activate', 1], ['startSession', 3],
   ['pauseSession', 1], ['resumeSession', 1], ['endSession', 1], ['record', 1]
@@ -104,7 +105,7 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
           if (!action) return;
           const entry = { version: 1, sequence: entries.length + 1, action, args };
           result = apply(next, entry, entry.sequence);
-          if (result !== 'reenvio') log.add({ ...entry, crc: checksum(entry) });
+          if (result !== 'reenvio' && result !== 'inalterado') log.add({ ...entry, crc: checksum(entry) });
           if (action === 'record' && result !== 'reenvio') result = 'registrado-localmente';
         } catch (error) {
           failure = error;
@@ -140,6 +141,9 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
     configurePlan: value => transact('configurePlan', value),
     startBlock: task => transact('startBlock', task, crypto.randomUUID()),
     finishBlock: (id, residual) => transact('finishBlock', id, residual),
+    manifests: () => projection.manifests(),
+    discover: (manifests,invalid=[]) => transact('discover',manifests,invalid),
+    archive: id => transact('archive',id),
     gameStatus: id => projection.gameStatus(id),
     openSession: id => projection.openSession(id),
     register: manifest => transact('register', manifest),

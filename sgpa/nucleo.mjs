@@ -15,7 +15,39 @@ function build(sessions, bindHistory) {
   }
 
   const api = {
-    gameStatus: id => !games.has(id) ? "ausente" : game(id).active ? "ativo" : "inativo",
+    manifests: () => [...games.values()].map(g => structuredClone(g.manifest)),
+    gameStatus(id) {
+      const g = games.get(id);
+      return g?.unavailable ?? (!g ? 'ausente' : g.archived ? 'arquivado' : g.active ? 'ativo' : 'inativo');
+    },
+    discover(manifests, invalid) {
+      const found = new Map();
+      for (const m of manifests) {
+        validateManifest(m);
+        check(!found.has(m.gameId), 'ID duplicado');
+        found.set(m.gameId,m);
+      }
+      const before = JSON.stringify([...games]);
+      for (const [id, g] of games) {
+        const next = found.get(id);
+        const changed = next && JSON.stringify(next) !== JSON.stringify(g.manifest);
+        const conflict = changed && (next.disciplineId !== g.manifest.disciplineId ||
+          next.gameVersion === g.manifest.gameVersion || sessions?.openSession(id));
+        g.unavailable = invalid.includes(id) || conflict ? 'incompatível' : !next ? 'ausente' : null;
+        if (g.unavailable || changed) g.active = false;
+        if (changed && !conflict) g.manifest = structuredClone(next);
+      }
+      for (const [id,m] of found) {
+        if (!games.has(id)) games.set(id,{manifest:structuredClone(m),active:false,unavailable:null});
+      }
+      return before === JSON.stringify([...games]) ? 'inalterado' : 'atualizado';
+    },
+    archive(id) {
+      const g = game(id);
+      check(!g.unavailable && !sessions?.openSession(id),'Encerre a sessão antes de arquivar');
+      g.active = false;
+      g.archived = true;
+    },
     register(manifest) {
       validateManifest(manifest);
       check(!games.has(manifest.gameId), 'ID de jogo duplicado');
@@ -35,7 +67,10 @@ function build(sessions, bindHistory) {
   return {
     ...api,
     activate(gameId) {
-      game(gameId).active = true;
+      const g = game(gameId);
+      check(!g.unavailable, 'Jogo indisponível');
+      g.archived = false;
+      g.active = true;
     },
     startSession(gameId, contentId = null, sessionId) {
       const provider = game(gameId);

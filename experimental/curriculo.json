@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "contents": [
+    {"disciplineId":"matematica","discipline":"Matemática","theme":"Aritmética","subtheme":"Operações fundamentais","contentId":"mat.soma","content":"Soma","skills":["Calcular adições mentalmente"]},
+    {"disciplineId":"matematica","discipline":"Matemática","theme":"Aritmética","subtheme":"Operações fundamentais","contentId":"mat.subtracao","content":"Subtração","skills":["Calcular diferenças"]},
+    {"disciplineId":"portugues","discipline":"Língua Portuguesa","theme":"Fonologia","subtheme":"Encontros vocálicos","contentId":"port.fon.hiato","content":"Hiato","skills":["Aplicar divisão silábica"]}
+  ]
+}

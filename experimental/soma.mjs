@@ -1,3 +1,4 @@
+import { loadCatalog } from '../sgpa/catalogo.mjs';
 import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
 import { selectExercise } from '../sgpa/matematica.mjs';
@@ -171,7 +172,13 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', controls);
 perform(async () => {
   core = await openExperimentalCore();
-  if (core.gameStatus(gameId) === 'ausente') await core.register(manifest);
+  const data = await loadCatalog(core);
+  const entry = data.valid.find(r => r.manifest.gameId === gameId);
+  if (!entry || JSON.stringify(entry.manifest) !== JSON.stringify(manifest) ||
+      core.gameStatus(gameId) === 'incompatível') {
+    el('status').textContent = 'Soma indisponível. Confira a biblioteca.';
+    return;
+  }
   renderPlan = setupPlanner(core,manifest,perform,show);
   const current = core.openSession(gameId);
   if (!current) return menu('Laboratório local · SGPA/1');

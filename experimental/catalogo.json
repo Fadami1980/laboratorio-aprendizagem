@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "games": [
+    {
+      "file": "soma.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "mat.lab.soma",
+        "gameVersion": "1.0.0",
+        "title": "Soma experimental",
+        "disciplineId": "matematica",
+        "contentIds": [
+          "mat.soma"
+        ],
+        "keywords": [
+          "adição",
+          "aritmética"
+        ],
+        "mechanic": "resposta_direta",
+        "evaluationProfile": "mat.soma.v2_1",
+        "capabilities": [
+          "timing",
+          "free",
+          "directed"
+        ],
+        "estimatedMinutes": 5
+      }
+    }
+  ]
+}
