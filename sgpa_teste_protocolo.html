@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SGPA — Prova de conceito do protocolo</title>
+<style>body{background:#101722;color:#eaf0f7;font:16px system-ui,sans-serif;margin:0}main{max-width:740px;margin:auto;padding:24px}h1{font-size:1.65rem}p{line-height:1.5;color:#b9c8da}button{width:100%;padding:16px;background:#a3e0d5;color:#122b29;border:0;border-radius:9px;font:inherit;font-weight:700;cursor:pointer}li{padding:10px 0;border-bottom:1px solid #354252;overflow-wrap:anywhere}.ok{color:#a3e0d5}.fail{color:#ffb0b0}section{background:#1c2837;border-radius:12px;padding:16px;margin-top:20px}#summary{font-weight:bold;font-size:1.15rem}</style></head><body><main><h1>SGPA — Teste do protocolo SGPA/1</h1><p>Prova de conceito experimental 01. Somente dados fictícios, em memória. Não acessa o histórico, Firebase, rede ou armazenamento do navegador.</p><button id="run">Executar testes</button><section aria-live="polite"><div id="summary">Aguardando execução.</div><ol id="results"></ol></section><p>Esta página verifica um subconjunto do contrato proposto. Não é a plataforma oficial nem comprova persistência ou eficácia pedagógica.</p></main>
+<script>
+'use strict';
+// Prova de conceito, sem dependências e sem persistência. Contrato ainda provisório.
+const SGPA = (()=>{
+ const requiredText=(v)=>typeof v==='string'&&v.trim().length>0;
+ const id=v=>requiredText(v)&&/^[a-z0-9][a-z0-9._:-]*$/.test(v);
+ const version=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
+ const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+ const arrayOf=(v,p)=>Array.isArray(v)&&v.every(p);
+ const finite=v=>typeof v==='number'&&Number.isFinite(v);
+ const utc=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v.replace(/(?<!\.\d{3})Z$/,'.000Z');
+ const clone=v=>JSON.parse(JSON.stringify(v));
+ const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+ const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+ const check=(condition,message)=>{if(!condition)throw Error(message)};
+ function validateManifest(m){
+  check(m&&m.protocolVersion===1,'Versão de protocolo incompatível');
+  check(id(m.gameId)&&version(m.gameVersion)&&requiredText(m.title)&&id(m.disciplineId),'Identidade de jogo inválida');
+  check(arrayOf(m.contentIds,id)&&m.contentIds.length>0&&new Set(m.contentIds).size===m.contentIds.length,'Cobertura inválida');
+  check(arrayOf(m.keywords,requiredText)&&id(m.mechanic)&&id(m.evaluationProfile)&&arrayOf(m.capabilities,id),'Metadados inválidos');
+  check(finite(m.estimatedMinutes)&&m.estimatedMinutes>0,'Duração estimada inválida');
+  check(!Object.hasOwn(m,'path')&&!Object.hasOwn(m,'url'),'Caminho não pode ser fornecido pelo manifesto');
+ }
+ function validateAttempt(a,m){
+  check(a&&a.schemaVersion===1&&uuid(a.attemptId)&&uuid(a.sessionId),'Identidade/versão de tentativa inválida');
+  check(a.gameId===m.gameId&&a.gameVersion===m.gameVersion&&a.disciplineId===m.disciplineId&&m.contentIds.includes(a.contentId)&&id(a.exerciseId),'Tentativa incompatível com manifesto');
+  check(utc(a.occurredAt),'Instante UTC inválido');
+  check(['correct','incorrect','partial','ungraded','abandoned'].includes(a.result),'Resultado inválido');
+  const graded=['correct','incorrect','partial'].includes(a.result);
+  if(graded){
+   check(finite(a.score)&&finite(a.maxScore)&&a.maxScore>0&&a.score>=0&&a.score<=a.maxScore,'Pontuação fora dos limites');
+   // Hipótese para esta prova: correto = máximo; incorreto = zero; parcial = entre ambos.
+   check(a.result==='correct'?a.score===a.maxScore:a.result==='incorrect'?a.score===0:a.score>0&&a.score<a.maxScore,'Resultado e pontuação inconsistentes');
+  }else check(a.score==null&&a.maxScore==null,'Evento sem avaliação não recebe pontuação nesta prova');
+  check(a.activeSeconds==null||(finite(a.activeSeconds)&&a.activeSeconds>=0),'Tempo inválido');
+  check(a.helpUsed==null||typeof a.helpUsed==='boolean','Ajuda inválida');
+  check(a.skillId==null||id(a.skillId),'Habilidade inválida');
+  check(a.bloom==null||['recordar','compreender','aplicar','analisar','avaliar','criar'].includes(a.bloom),'Bloom inválido');
+  check(a.errorTags==null||arrayOf(a.errorTags,id),'Etiquetas inválidas');
+  check(a.rubricVersion==null||(Number.isInteger(a.rubricVersion)&&a.rubricVersion>0),'Rubrica inválida');
+  check(!Object.hasOwn(a,'uid'),'UID não é fornecido pelo jogo');
+ }
+ function createLab(){const games=new Map(), attempts=new Map();return {
+  register(m){validateManifest(m);check(!games.has(m.gameId),'ID de jogo duplicado');games.set(m.gameId,{manifest:clone(m),status:'inativo'});return 'inativo'},
+  record(a){const g=games.get(a?.gameId);check(g,'Jogo não registrado');validateAttempt(a,g.manifest);if(attempts.has(a.attemptId)){check(equal(attempts.get(a.attemptId),a),'Conflito de ID de tentativa');return 'reenvio'}attempts.set(a.attemptId,clone(a));return 'registrado-em-memoria'},
+  count(){return attempts.size}, byContent(c){return [...attempts.values()].filter(a=>a.contentId===c).map(clone)}
+ }}
+ return {createLab};
+})();
+function runTests(){
+ const lab=SGPA.createLab(), results=[];
+ const assert=(x)=>{if(!x)throw Error('Resultado diferente do esperado')};
+ function rejected(fn){let error=false;try{fn()}catch(e){error=true}assert(error)}
+ function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,detail:e.message})}}
+ const mat={protocolVersion:1,gameId:'mat.teste.soma',gameVersion:'1.0.0',title:'Soma — fictício',disciplineId:'matematica',contentIds:['mat.teste.adicao'],keywords:['soma'],mechanic:'resposta_direta',evaluationProfile:'mat.teste.v1',capabilities:['timing'],estimatedMinutes:5};
+ const port={...mat,gameId:'port.teste.segmentacao',title:'Segmentação — fictício',disciplineId:'portugues',contentIds:['port.teste.hiato'],keywords:['silabas'],mechanic:'segmentacao',evaluationProfile:'port.teste.v1',capabilities:['partial_score','error_tags']};
+ const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ const event=(m,n,extra={})=>({schemaVersion:1,attemptId:uid(n),sessionId:uid(100),gameId:m.gameId,gameVersion:m.gameVersion,exerciseId:m.contentIds[0]+'.001',disciplineId:m.disciplineId,contentId:m.contentIds[0],result:'correct',score:1,maxScore:1,occurredAt:'2026-12-14T12:00:00Z',...extra});
+ test('Manifesto válido: novo jogo inicia inativo',()=>assert(lab.register(mat)==='inativo'));
+ test('Manifesto inválido e versão incompatível são recusados',()=>{rejected(()=>lab.register({...mat,gameId:'mat.invalido',contentIds:[]}));rejected(()=>lab.register({...mat,gameId:'mat.v2',protocolVersion:2}))});
+ test('ID de jogo duplicado é recusado',()=>rejected(()=>lab.register(mat)));
+ test('Resposta binária correta e incorreta',()=>{assert(lab.record(event(mat,1))==='registrado-em-memoria');lab.record(event(mat,2,{result:'incorrect',score:0}));assert(lab.count()===2)});
+ test('Pontuação parcial em Português',()=>{lab.register(port);lab.record(event(port,3,{result:'partial',score:2,maxScore:3,errorTags:['teste_regra']}));assert(lab.byContent(port.contentIds[0])[0].score===2)});
+ test('Tempo e ajuda desconhecidos permanecem desconhecidos',()=>{lab.record(event(mat,4,{activeSeconds:null}));const a=lab.byContent(mat.contentIds[0]).find(a=>a.attemptId===uid(4));assert(a.activeSeconds===null&&!Object.hasOwn(a,'helpUsed'))});
+ test('Evento sem avaliação não recebe pontuação artificial',()=>{lab.record(event(port,5,{result:'ungraded',score:null,maxScore:null}));assert(lab.byContent(port.contentIds[0]).find(a=>a.attemptId===uid(5)).score===null)});
+ test('Reenvio da mesma tentativa não duplica registro',()=>{const n=lab.count();assert(lab.record(event(mat,1))==='reenvio'&&lab.count()===n)});
+ test('Mesmo ID com conteúdo diferente é recusado',()=>{const n=lab.count();rejected(()=>lab.record(event(mat,1,{result:'incorrect',score:0})));assert(lab.count()===n)});
+ test('Pontuação impossível e conteúdo incompatível são recusados',()=>{const n=lab.count();rejected(()=>lab.record(event(mat,6,{score:2})));rejected(()=>lab.record(event(mat,6,{contentId:'outro.conteudo'})));assert(lab.count()===n)});
+ test('Jogo substituto mantém identidade curricular e evidências',()=>{const sub={...mat,gameId:'mat.teste.substituto'};const n=lab.byContent(mat.contentIds[0]).length;lab.register(sub);lab.record(event(sub,7));assert(lab.byContent(mat.contentIds[0]).length===n+1)});
+ test('Nova disciplina sem lista fixa de disciplinas',()=>{const cart={...mat,gameId:'cart.teste.escala',disciplineId:'cartografia',contentIds:['cart.teste.escala']};lab.register(cart);lab.record(event(cart,8));assert(lab.byContent(cart.contentIds[0]).length===1)});
+ return results;
+}
+if(typeof document!=='undefined')document.getElementById('run').addEventListener('click',()=>{const results=runTests();const list=document.getElementById('results');list.replaceChildren();for(const r of results){const li=document.createElement('li');li.className=r.ok?'ok':'fail';li.textContent=(r.ok?'PASSOU — ':'FALHOU — ')+r.name+(r.detail?' — '+r.detail:'');list.appendChild(li)}const n=results.filter(r=>r.ok).length;document.getElementById('summary').textContent=`${n} de ${results.length} testes passaram.`});
+</script></body></html>
