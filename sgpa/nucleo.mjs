@@ -13,6 +13,7 @@ function build(sessions, bindHistory) {
   }
 
   const api = {
+    gameStatus: id => !games.has(id) ? "ausente" : game(id).active ? "ativo" : "inativo",
     register(manifest) {
       validateManifest(manifest);
       check(!games.has(manifest.gameId), 'ID de jogo duplicado');
@@ -41,6 +42,7 @@ function build(sessions, bindHistory) {
         'Conteúdo indisponível');
       return sessions.startSession(gameId, contentId, sessionId);
     },
+    openSession: sessions.openSession,
     pauseSession: sessions.pauseSession,
     resumeSession: sessions.resumeSession,
     endSession: sessions.endSession

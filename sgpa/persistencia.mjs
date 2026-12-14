@@ -134,6 +134,8 @@ export async function openExperimentalCore({ restoreLab = false } = {}) {
       replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
       return transact('restore', entries);
     },
+    gameStatus: id => projection.gameStatus(id),
+    openSession: id => projection.openSession(id),
     register: manifest => transact('register', manifest),
     activate: id => transact('activate', id),
     startSession: (id, content = null, session = crypto.randomUUID()) =>

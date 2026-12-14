@@ -11,6 +11,10 @@ export function createSessions() {
   }
 
   return {
+    openSession(gameId) {
+      const entry = [...sessions].reverse().find(([, s]) => s.gameId === gameId && s.state !== "encerrada");
+      return entry ? { sessionId: entry[0], ...entry[1] } : null;
+    },
     startSession(gameId, contentId, sessionId = crypto.randomUUID()) {
       check(uuid(sessionId) && !sessions.has(sessionId), 'ID de sessão inválido ou repetido');
       sessions.set(sessionId, { gameId, contentId, state: 'ativa' });

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Soma · Laboratório SGPA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf5f4;color:#102e39;font:1rem system-ui}
+main{max-width:460px;padding:clamp(12px,3vh,24px);margin:auto}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font-size:.8rem;letter-spacing:.09em;font-weight:750;color:#006758}
+section{background:white;border-radius:20px;padding:18px;margin-top:14px;box-shadow:0 8px 30px #163b4010}
+button{font:inherit;font-weight:650;border:0;border-radius:12px;background:#deeeec;color:inherit;min-height:48px;padding:10px;touch-action:manipulation;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible{outline:3px solid #045cb2}
+.primary{background:#006758;color:white}
+#menu button{width:100%;margin-top:8px}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+#keys button{font-size:1.4rem;min-height:clamp(48px,8vh,68px)}
+#keys button:last-child{grid-column:span 2}
+#exercise{font-size:clamp(2rem,9vw,2.7rem);text-align:center;font-weight:700;margin:12px 0}
+output{color:#006758}
+#feedback,#status{text-align:center;min-height:1.5em;font-weight:600}
+#status{font-size:.9rem}
+#time{font-variant-numeric:tabular-nums}
+</style>
+<main>
+<header>SGPA · LABORATÓRIO <span>MATEMÁTICA</span></header>
+<section id="menu" hidden>
+<h1>Soma</h1>
+<p>Treino experimental com números de 0 a 10. Use apenas dados fictícios.</p>
+<p id="history"></p>
+<button id="activate" class="primary">Ativar Soma</button>
+<button id="free" class="primary">Treino livre</button>
+<button id="guided">Treino dirigido · Soma</button>
+</section>
+<section id="play" hidden>
+<div class="row"><strong id="mode"></strong><span id="time"></span></div>
+<p id="stats"></p>
+<div id="exercise"><span id="eq"></span> = <output id="answer"></output></div>
+<div id="feedback" role="status"></div>
+<div id="keys"></div>
+<div class="row"><button id="pause">Pausar</button><button id="end">Encerrar sessão</button></div>
+</section>
+<p id="status" role="status">Abrindo laboratório…</p>
+<button id="retry" hidden>Tentar novamente</button>
+</main>
+<script id="learning-meta" type="application/json">
+{"protocolVersion":1,"gameId":"mat.lab.soma","gameVersion":"1.0.0","title":"Soma experimental","disciplineId":"matematica","contentIds":["mat.soma"],"keywords":["adição","aritmética"],"mechanic":"resposta_direta","evaluationProfile":"mat.soma.v2_1","capabilities":["timing","free","directed"],"estimatedMinutes":5}
+</script>
+<script type="module" src="./soma.mjs"></script>
+</html>
