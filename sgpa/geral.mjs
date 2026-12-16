@@ -1,3 +1,4 @@
+import { credited } from './tempo.mjs';
 // Planejador experimental puro. Datas civis em São Paulo, semana iniciada na segunda.
 const calendar = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'});
 const dateOf = instant => calendar.format(new Date(instant));
@@ -36,11 +37,8 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
       planned += duration;
     }
   }
-  const seen = new Set();
-  for (const e of attempts) {
-    if (seen.has(e.attemptId)) continue;
-    seen.add(e.attemptId);
-    account(e.sessionId, e.legacy?.original?.day ?? dateOf(e.occurredAt), e.activeSeconds ?? 0);
+  for (const [e,duration] of credited(attempts)) {
+    account(e.sessionId, e.legacy?.original?.day ?? dateOf(e.occurredAt), duration);
   }
   for (const block of sessions.values()) account(block.sessionId, block.date, block.residual ?? 0);
   const weeklyLeft = seconds(Math.max(0, weekly*60-used));

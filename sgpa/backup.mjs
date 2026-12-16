@@ -9,15 +9,15 @@ export async function digest(payload) {
   return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function encodeBackup(origin, entries) {
+export async function encodeBackup(origin, entries, account = null) {
   const payload = JSON.stringify({
-    format: 'SGPA/1', version: 1, origin, createdAt: new Date().toISOString(),
+    format: 'SGPA/1', version: 1, origin, ...(account ? {account} : {}), createdAt: new Date().toISOString(),
     count: entries.length, entries
   });
   return JSON.stringify({ payload, sha256: await digest(payload) });
 }
 
-export async function decodeBackup(text) {
+export async function decodeBackup(text, account = null) {
   check(typeof text === 'string', 'Backup deve ser texto JSON');
   const envelope = JSON.parse(text);
   check(typeof envelope?.payload === 'string' && Object.keys(envelope).length === 2 &&
@@ -25,7 +25,9 @@ export async function decodeBackup(text) {
   const data = JSON.parse(envelope.payload);
   check(data?.format === 'SGPA/1' && data.version === 1 &&
     [laboratory, recovery].includes(data.origin), 'Backup incompatível');
-  check(Object.keys(data).length === 6 && typeof data.createdAt === 'string' &&
+  check(account ? data.account === account : !Object.hasOwn(data, 'account'),
+    'Backup sem vínculo válido com esta conta');
+  check(Object.keys(data).length === (account ? 7 : 6) && typeof data.createdAt === 'string' &&
     Number.isFinite(Date.parse(data.createdAt)) &&
     new Date(data.createdAt).toISOString() === data.createdAt &&
     Array.isArray(data.entries) && data.count === data.entries.length,

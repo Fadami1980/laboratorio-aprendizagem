@@ -1,3 +1,4 @@
+import { activeTime } from '../sgpa/tempo.mjs';
 import { loadCatalog } from '../sgpa/catalogo.mjs';
 import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
@@ -51,10 +52,13 @@ async function perform(task) {
     resetClock();
     controls();
   } catch (error) {
-    if (error.message.startsWith('Retomada') || error.message.startsWith('Aguarde')) {
+    if (error.message.startsWith('Já existe sessão ativa') ||
+        error.message.startsWith('Retomada') || error.message.startsWith('Aguarde')) {
       busy = false;
       controls();
-      if (!core.openSession(gameId)) {
+      if (error.message.startsWith('Já existe sessão ativa')) {
+        el('status').textContent = error.message + '. Pause no outro dispositivo ou atualize a página.';
+      } else if (!core.openSession(gameId)) {
         el('exercise').hidden = false;
         menu('Sessão transferida ou encerrada em outro dispositivo.');
       } else el('status').textContent = error.message;
@@ -81,7 +85,7 @@ function menu(message) {
 }
 function stats() {
   const attempts = history().filter(e => e.sessionId === session.sessionId);
-  total = attempts.reduce((n,e) => n+e.activeSeconds,0);
+  total = activeTime(attempts);
   el('stats').textContent = 'Acertos · '+attempts.filter(e => e.score === 1).length+' de '+attempts.length;
 }
 function next() {

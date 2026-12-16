@@ -1,3 +1,4 @@
+import { activeTime } from './tempo.mjs';
 // Perfil experimental da Soma v2.1. Entradas em ordem de registro.
 const calendar = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'});
 const day = value => Date.parse(calendar.format(new Date(value))) / 86400000;
@@ -41,7 +42,7 @@ export function summarizeProgress(history, now = new Date()) {
     due: due.length, reviews: due.filter(s => s.stage >= 1).length,
     relearn: due.filter(s => !s.stage && s.errors > 0).length,
     timed: timed.length,
-    activeSeconds: timed.length ? timed.reduce((sum,e) => sum+e.activeSeconds,0) : null
+    activeSeconds: timed.length ? activeTime(timed) : null
   };
 }
 

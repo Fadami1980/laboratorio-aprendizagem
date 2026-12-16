@@ -45,21 +45,23 @@ service cloud.firestore {
     match /users/{uid}/preferences/{game} {
       allow read: if owner(uid);
       allow create, update: if owner(uid) && id(game)
-        && request.resource.data.keys().hasOnly(['gameId','gameVersion','state'])
+        && request.resource.data.keys().hasOnly(['gameId','gameVersion','state','updatedAt'])
+        && request.resource.data.updatedAt == request.time
         && request.resource.data.gameId == game
         && request.resource.data.gameVersion.matches('^[0-9]{1,8}[.][0-9]{1,8}[.][0-9]{1,8}$')
         && request.resource.data.state in ['ativo','arquivado'];
     }
     function validSession(s,key) {
-      return s.keys().hasOnly(['sessionId','gameId','contentId','state','claim','blockId',
+      return s.keys().hasOnly(['updatedAt','sessionId','gameId','contentId','state','claim','blockId',
           'taskId','disciplineId','date','duration','target','residual','reason','type'])
+        && s.updatedAt == request.time
         && uuid(key) && s.sessionId == key && id(s.gameId) && uuid(s.claim)
         && (s.contentId == null || id(s.contentId))
         && s.state in ['ativa','pausada','encerrada']
         && s.residual is number && s.residual >= 0
         && (s.state == 'encerrada' || s.residual == 0)
         && ((s.blockId == null && s.residual == 0 &&
-          s.keys().hasOnly(['sessionId','gameId','contentId','state','claim','blockId','residual']))
+          s.keys().hasOnly(['updatedAt','sessionId','gameId','contentId','state','claim','blockId','residual']))
           || (s.blockId == key && id(s.disciplineId) && id(s.contentId)
             && s.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
             && s.taskId == s.date + '/' + s.disciplineId + '/' + s.contentId
@@ -67,12 +69,39 @@ service cloud.firestore {
             && s.duration <= s.target && s.target <= 86400 && s.residual <= s.duration
             && id(s.type) && s.reason is string && s.reason.size() <= 1024));
     }
+    // Tanto a reserva quanto a sessão precisam concordar após o lote.
+    function holder(uid,game) {
+      return getAfter(/databases/$(database)/documents/users/$(uid)/locks/$(game)).data.sessionId;
+    }
+    function ownsSession(uid,game,sid) {
+      let s = getAfter(/databases/$(database)/documents/users/$(uid)/sessions/$(sid)).data;
+      return s.gameId == game && s.state == 'ativa';
+    }
+    function validLock(uid,game,sid) {
+      return id(game) && request.resource.data.keys().hasOnly(['sessionId'])
+        && (sid == null || (uuid(sid) && ownsSession(uid,game,sid)));
+    }
+    match /users/{uid}/locks/{game} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && validLock(uid,game,request.resource.data.sessionId);
+      allow update: if owner(uid) && validLock(uid,game,request.resource.data.sessionId)
+        && (resource.data.sessionId == null || resource.data.sessionId == request.resource.data.sessionId
+          || !ownsSession(uid,game,resource.data.sessionId));
+    }
+    function reserved(uid,key,s) {
+      return s.state != 'ativa' || holder(uid,s.gameId) == key;
+    }
     match /users/{uid}/sessions/{key} {
       allow read: if owner(uid);
-      allow create: if owner(uid) && validSession(request.resource.data,key);
+      allow create: if owner(uid) && validSession(request.resource.data,key)
+        && reserved(uid,key,request.resource.data);
       allow update: if owner(uid) && validSession(request.resource.data,key)
+        && reserved(uid,key,request.resource.data)
+        && (resource.data.state != 'ativa' || request.resource.data.state == 'ativa'
+          || !exists(/databases/$(database)/documents/users/$(uid)/locks/$(resource.data.gameId))
+          || holder(uid,resource.data.gameId) != key)
         && resource.data.state != 'encerrada'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','claim','residual'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','state','claim','residual'])
         && (request.resource.data.claim == resource.data.claim ||
           (resource.data.state == 'pausada' && request.resource.data.state == 'ativa'));
     }

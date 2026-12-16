@@ -16,7 +16,7 @@ export async function reconcile(core, remote) {
     check(confirmed.attemptId === event.attemptId,'Confirmação divergente');
     await core.confirmed([confirmed]);
   }
-  await core.confirmed(await remote.list());
+  await remote.pull(events => core.confirmed(events));
   const conflict = await syncEntities(core,remote,snapshot);
   if (conflict) return conflict;
   const local = core.outbox();

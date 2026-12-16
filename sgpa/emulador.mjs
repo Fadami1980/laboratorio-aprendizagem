@@ -45,6 +45,39 @@ const unpack = doc => Object.fromEntries(Object.entries(doc.fields).map(([k,v])=
 export function emulator({uid,token}) {
   if (!/^[a-zA-Z0-9_-]+$/.test(uid)) throw Error('Conta inválida');
   const base = root+uid+'/';
+  const parent = base.slice(0,-1);
+  const query = structuredQuery => request(parent+':runQuery',token,'POST',{structuredQuery});
+  const seen = new Set();
+  const cache = new Map(), since = new Map();
+  async function changes(collection) {
+    const from = [{collectionId:collection}];
+    const timestampValue = since.get(collection);
+    const order = fieldPath => ({field:{fieldPath},direction:'ASCENDING'});
+    const spec = {from,limit:100,orderBy:[order('__name__')]};
+    if (timestampValue) {
+      spec.where={fieldFilter:{field:{fieldPath:'updatedAt'},op:'GREATER_THAN_OR_EQUAL',
+        value:{timestampValue}}};
+      spec.orderBy.unshift(order('updatedAt'));
+    }
+    let firstRead;
+    for (;;) {
+      const rows = await query(spec);
+      firstRead ??= rows[0]?.readTime;
+      const docs = rows.filter(r=>r.document).map(r=>r.document);
+      for (const doc of docs) {
+        const key = collection+'/'+doc.name.split('/').at(-1);
+        const value = unpack(doc);
+        delete value.updatedAt;
+        cache.set(key,{value,revision:doc.updateTime});
+      }
+      if (docs.length < spec.limit) break;
+      const last=docs.at(-1), values=[{referenceValue:last.name}];
+      if (timestampValue) values.unshift(last.fields.updatedAt);
+      spec.startAt={values,before:false};
+    }
+    // Só avançar depois da última página. Incluir o milissegundo limítrofe.
+    if (firstRead) since.set(collection,new Date(firstRead).toISOString());
+  }
   return {
     async put(event) {
       const url = base+'attempts/'+encodeURIComponent(event.attemptId);
@@ -67,26 +100,65 @@ export function emulator({uid,token}) {
       } while (page);
       return events;
     },
-    async entities() {
-      const docs=new Map();
-      for (const collection of ['preferences','sessions']) {
-        let page='';
-        do {
-          const data=await request(base+collection+'?pageSize=100&pageToken='+encodeURIComponent(page),token);
-          for (const doc of data.documents ?? []) {
-            const key=collection+'/'+doc.name.split('/').at(-1);
-            docs.set(key,{value:unpack(doc),revision:doc.updateTime});
-          }
-          page=data.nextPageToken;
-        } while (page);
+    // A coleção é imutável e não permite exclusão. Só contar IDs cuja
+    // persistência local já terminou. Uma inserção tardia força reconciliação.
+    async pull(save) {
+      const from = [{collectionId:'attempts'}];
+      const response = await request(parent+':runAggregationQuery',token,'POST',{
+        structuredAggregationQuery:{structuredQuery:{from},aggregations:[{alias:'total',count:{}}]}
+      });
+      const total = Number(response.find(r=>r.result)?.result.aggregateFields.total.integerValue);
+      if (!Number.isSafeInteger(total)) throw Error('Contagem indisponível');
+      if (seen.size === total) return;
+      const persist = async batch => {
+        const fresh = batch.filter(e=>!seen.has(e.attemptId));
+        if (fresh.length) await save(fresh);
+        for (const e of fresh) seen.add(e.attemptId);
+      };
+      if (seen.size && total > seen.size && total-seen.size <= 100) {
+        const rows = await query({from,limit:total-seen.size,
+          orderBy:[{field:{fieldPath:'occurredAt'},direction:'DESCENDING'}]});
+        await persist(rows.filter(r=>r.document).map(r=>unpack(r.document)));
+        if (seen.size === total) return;
       }
-      return docs;
+      if (total < seen.size) seen.clear();
+      let page = '';
+      do {
+        const data = await request(base+'attempts?pageSize=100&pageToken='+encodeURIComponent(page),token);
+        await persist((data.documents ?? []).map(unpack));
+        page = data.nextPageToken;
+      } while (page);
+      if (seen.size < total) throw Error('Sincronização incompleta');
+    },
+    async entities() {
+      for (const collection of ['preferences','sessions']) await changes(collection);
+      return new Map(cache);
     },
     async writeEntity({key,value,revision}) {
       if (!/^(sessions|preferences)\/[a-z0-9._:-]+$/.test(key)) throw Error('Caminho inválido');
       const update={name:documents+'/users/'+uid+'/'+key,...documentBody(value)};
       const currentDocument=revision ? {updateTime:revision} : {exists:false};
-      const result=await request(endpoint+':commit',token,'POST',{writes:[{update,currentDocument}]});
+      const writes=[{update,currentDocument,updateTransforms:[
+        {fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}
+      ]}];
+      if (key.startsWith('sessions/')) {
+        const path='locks/'+value.gameId;
+        let lock;
+        try { lock=await request(base+encodeURI(path),token); }
+        catch (error) { if (error.status!==404) throw error; }
+        const holder=lock?.fields.sessionId.stringValue;
+        const active=value.state==='ativa';
+        if (active && holder && holder!==value.sessionId)
+          throw Object.assign(Error('Jogo em uso em outro dispositivo'),{status:409});
+        if (active || holder===value.sessionId) {
+          writes.push({
+            update:{name:documents+'/users/'+uid+'/'+path,
+              ...documentBody({sessionId:active ? value.sessionId : null})},
+            currentDocument:lock ? {updateTime:lock.updateTime} : {exists:false}
+          });
+        }
+      }
+      const result=await request(endpoint+':commit',token,'POST',{writes});
       return {value:unpack(update),revision:result.writeResults[0].updateTime};
     },
     async settings() {

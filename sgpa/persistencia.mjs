@@ -26,7 +26,7 @@ function checksum({ version, sequence, action, args }) {
 }
 
 // Diário exclusivo do laboratório. Somente os comandos confirmados são duráveis.
-// Reconstrução integral para volumes experimentais, sem salvar projeções.
+// O diário continua sendo a única fonte durável.
 function apply(core, entry, sequence) {
   check(entry?.version === 1, 'Versão de registro incompatível');
   const { action, args } = entry;
@@ -81,12 +81,15 @@ function replay(entries) {
       value:local.planning().availability})
   };
   const actions = { ...core, ...history };
-  entries.forEach((entry, i) => {
-    check(entry?.version === 1, 'Versão de registro incompatível');
-    check(Object.keys(entry).length === 5 && entry.crc === checksum(entry), 'Registro corrompido');
-    check(apply(actions, entry, i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
-  });
-  history.complete();
+  core.advance = (tail, offset) => {
+    tail.forEach((entry, i) => {
+      check(entry?.version === 1, 'Versão de registro incompatível');
+      check(Object.keys(entry).length === 5 && entry.crc === checksum(entry), 'Registro corrompido');
+      check(apply(actions, entry, offset + i + 1) !== 'reenvio', 'Tentativa duplicada no diário');
+    });
+    history.complete();
+  };
+  core.advance(entries, 0);
   return core;
 }
 
@@ -108,26 +111,54 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
   const name = restoreLab ? recovery : laboratory;
   check(account === null || (typeof account === 'string' && /^[a-zA-Z0-9_-]+$/.test(account)), 'Conta inválida');
   const db = await open(account ? 'demo-sgpa-integrado-'+account : name);
-  let projection;
+  // Duas projeções alternadas. Só publicamos a candidata após o commit.
+  // Um abort descarta a candidata, sem modificar a visão confirmada.
+  let projection, spare, length = 0, spareLength = 0;
+  let queue = Promise.resolve();
+  function transact(action, ...values) {
+    const args = structuredClone(values);
+    const result = queue.then(() => execute(action, args));
+    queue = result.catch(() => {});
+    return result;
+  }
+
+  function exclusive(core, action, args) {
+    if (!['startSession','startBlock','resumeSession','claimSession'].includes(action)) return;
+    const rows = core.entities();
+    const game = action === 'startSession' ? args[0] : action === 'startBlock' ? args[0].gameId :
+      rows.find(r => r.key === 'sessions/'+args[0])?.value.gameId;
+    check(!rows.some(r => r.key.startsWith('sessions/') && r.value.gameId === game &&
+      r.value.state === 'ativa'), 'Já existe sessão ativa neste jogo');
+  }
 
   // A mesma transação serializa abas e impede que uma leitura antiga substitua dados.
-  function transact(action, ...values) {
+  function execute(action, args) {
     return new Promise((resolve, reject) => {
-      const args = structuredClone(values);
       const tx = db.transaction(store, action ? 'readwrite' : 'readonly');
       const log = tx.objectStore(store);
-      const read = log.getAll();
+      const full = !spare || action === 'restore' || action === 'export';
+      const offset = full ? 0 : spareLength;
+      const read = full ? log.getAll() : log.getAll(IDBKeyRange.lowerBound(offset, true));
+      let size;
       let next;
       let result, failure;
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error('Gravação interrompida'));
+      tx.onabort = () => {
+        spare = null;
+        reject(failure ?? tx.error ?? new Error('Gravação interrompida'));
+      };
       tx.oncomplete = () => {
+        spare = projection;
+        spareLength = length;
         projection = next;
+        length = size;
         resolve(result);
       };
       read.onsuccess = () => {
         try {
           const entries = read.result;
-          next = replay(entries);
+          size = offset + entries.length;
+          next = full ? replay(entries) : spare;
+          if (!full) next.advance(entries, offset);
           if (action === 'export') {
             result = entries;
             return;
@@ -142,14 +173,21 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
             }
             const suffix = incoming.slice(common);
             suffix.forEach(entry => log.add(entry));
-            if (suffix.length) next = replay(incoming);
+            if (suffix.length) {
+              next = replay(incoming);
+              size = incoming.length;
+            }
             result = suffix.length;
             return;
           }
           if (!action) return;
-          const entry = { version: 1, sequence: entries.length + 1, action, args };
+          exclusive(next, action, args);
+          const entry = { version: 1, sequence: size + 1, action, args };
           result = apply(next, entry, entry.sequence);
-          if (result !== 'reenvio' && result !== 'inalterado') log.add({ ...entry, crc: checksum(entry) });
+          if (result !== 'reenvio' && result !== 'inalterado') {
+            log.add({ ...entry, crc: checksum(entry) });
+            size++;
+          }
           if (action === 'record' && result !== 'reenvio') result = 'registrado-localmente';
         } catch (error) {
           failure = error;
@@ -167,6 +205,7 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
   }
   return {
     async migrateV21(text) {
+      check(!account, 'Migração permitida apenas no laboratório local');
       const commands = await legacyCommands(text);
       const entries = commands.map(([action, args], i) => {
         const entry = { version: 1, sequence: i + 1, action, args };
@@ -175,9 +214,9 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
       replay(entries);
       return transact('restore', entries);
     },
-    exportBackup: async () => encodeBackup(name, await transact('export')),
+    exportBackup: async () => encodeBackup(name, await transact('export'), account),
     async importBackup(text) {
-      const entries = await decodeBackup(text);
+      const entries = await decodeBackup(text, account);
       replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
       return transact('restore', entries);
     },

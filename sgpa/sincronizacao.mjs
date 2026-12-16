@@ -82,11 +82,12 @@ export async function connect(alias, password, create = false) {
         }
       }
       ready();
-      for (const event of await remote.list()) {
-        // O servidor já verificou as regras. Conferir também o esquema SGPA/1.
-        validateAttempt(event,{...event,contentIds:[event.contentId]});
-        await save(event,'sincronizado');
-      }
+      await remote.pull(async events => {
+        for (const event of events) {
+          validateAttempt(event,{...event,contentIds:[event.contentId]});
+          await save(event,'sincronizado');
+        }
+      });
       if (failures.length) throw failures[0];
       return rows();
     },
