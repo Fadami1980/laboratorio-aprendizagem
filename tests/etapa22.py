@@ -15,13 +15,13 @@ with TemporaryDirectory() as profile, sync_playwright() as p:
         try {await promise} catch(error) {assert(error.message.includes(msg),error.message);return}
         throw Error('Aceitou: '+msg);
       };
-      const a=await open({account:'alpha'}), b=await open({account:'beta'});
+      const a=await open({localProfile:'alpha'}), b=await open({localProfile:'beta'});
       const mat={protocolVersion:1,gameId:'lab.soma',gameVersion:'1.0.0',title:'Soma',
         disciplineId:'matematica',contentIds:['mat.soma'],keywords:['soma'],mechanic:'direta',
         evaluationProfile:'mat.teste',capabilities:['timing','directed'],estimatedMinutes:5};
       await a.register(mat);
       await a.activate(mat.gameId);
-      const c=await open({account:'alpha'});
+      const c=await open({localProfile:'alpha'});
       const start=core=>core.startSession(mat.gameId, 'mat.soma');
       const race=await Promise.allSettled([start(a),start(c)]);
       assert(race.filter(r=>r.status==='fulfilled').length===1,'Duas aberturas');
@@ -67,7 +67,7 @@ with TemporaryDirectory() as profile, sync_playwright() as p:
       await c.refresh();
       assert(c.count()===102 && c.outbox().pending.length===102,'Aba desatualizada');
       a.close(); c.close(); lab.close(); b.close();
-      const reopened=await open({account:'alpha'});
+      const reopened=await open({localProfile:'alpha'});
       assert(reopened.count()===102,'Recuperação');
       reopened.close();
       return {reads,rows,attempts:102};

@@ -34,6 +34,10 @@ async def send(page):
 async def play(page, correct=True, planned=False):
     await page.click('#startTask' if planned else '#free')
     await expect(page.locator('#play')).to_be_visible()
+    await answer_and_end(page,correct)
+
+
+async def answer_and_end(page,correct=True):
     n = sum(map(int,(await page.inner_text('#eq')).split('+')))
     await page.keyboard.type(str(n) if correct else '0'*len(str(n)) if n else '1')
     await expect(page.locator('#status')).to_contain_text('salva localmente')
@@ -46,12 +50,20 @@ async def summary(page):
       const {resume}=await import('/sgpa/emulador.mjs');
       const {uid}=await resume(sessionStorage.getItem('demo-sgpa-tab'));
       const {openExperimentalCore}=await import('/sgpa/persistencia.mjs');
-      const core=await openExperimentalCore({account:uid});
+      const core=await openExperimentalCore({account:uid,token:sessionStorage.getItem('demo-sgpa-tab')});
       const events=core.byContent('mat.soma');
       const {summarizeProgress}=await import('/sgpa/matematica.mjs');
       const s=summarizeProgress(events);
       const {pending,dirty}=core.outbox();
-      const rows=JSON.parse(JSON.parse(await core.exportBackup()).payload).entries;
+      const rows=await new Promise((resolve,reject)=>{
+        const req=indexedDB.open('demo-sgpa-integrado-'+uid);
+        req.onsuccess=()=>{
+          const db=req.result, read=db.transaction('eventos').objectStore('eventos').getAll();
+          read.onsuccess=()=>{db.close();resolve(read.result)};
+          read.onerror=()=>reject(read.error);
+        };
+        req.onerror=()=>reject(req.error);
+      });
       core.close();
       return {events,items:[...s.items],active:s.activeSeconds,dirty,pending:pending.length,
         local:rows.filter(r=>r.action==='startSession').length};
@@ -93,8 +105,12 @@ async def run(p):
             else:
                 assert route.request.url in accepted and reply.status in (403,409)
         await route.abort()
+    # D04 perde a confirmação da resposta, depois de obter a reserva.
+    await a.click('#free')
+    await expect(a.locator('#play')).to_be_visible()
+    await expect(a.locator('#network')).to_have_text('sincronizado')
     await a.route(firestore, lose)
-    await play(a)
+    await answer_and_end(a)
     await expect(a.locator('#network')).to_contain_text('erro')
     await send(b)
     await expect(b.locator('#history')).to_contain_text('· 1')
@@ -102,14 +118,19 @@ async def run(p):
     await send(a)
     assert len((await summary(a))['events']) == 1
     print('D04 OK')
+    await send(b)
     await play(b,False)
     await expect(b.locator('#network')).to_have_text('sincronizado')
     await send(a)
     assert (await summary(a))['events'] == (await summary(b))['events']
     print('D05 OK')
 
+    # D07: a queda ocorre durante uma sessão confirmada.
+    await a.click('#free')
+    await expect(a.locator('#play')).to_be_visible()
+    await expect(a.locator('#network')).to_have_text('sincronizado')
     await a.context.set_offline(True)
-    await play(a)
+    await answer_and_end(a)
     await configure(a,110)
     await expect(a.locator('#network')).to_contain_text('pendente')
     await a.route(firestore,lambda r:r.abort())
@@ -127,7 +148,12 @@ async def run(p):
     assert len((await summary(b))['events'])==3
     print('D07 OK')
 
-    await asyncio.gather(play(a,False),play(b))
+    # D06 não autoriza duas posses simultâneas do mesmo jogo. Concorrer
+    # escrita e leitura nos dois sentidos e disputar as revisões do plano.
+    await asyncio.gather(play(a,False),send(b))
+    await expect(a.locator('#network')).to_have_text('sincronizado')
+    await send(b)
+    await asyncio.gather(play(b),send(a))
     for page in pages:
         await expect(page.locator('#network')).to_have_text('sincronizado')
         await send(page)
@@ -138,7 +164,19 @@ async def run(p):
     assert left['events']==right['events'] and left['items']==right['items']
     # A Soma registra centésimos. Evitar diferenças de soma binária entre JS e Python.
     assert left['active'] == right['active']
-    assert round(left['active']*100) == sum(round(e['activeSeconds']*100) for e in left['events'])
+    # Oráculo independente: conjunto dos centésimos ocupados, sem usar
+    # o algoritmo de ordenação do cliente. Verificar também cada duração.
+    occupied=set()
+    for event in left['events']:
+        spans=event['spansV1']
+        assert len(spans)%2==0
+        measured=0
+        for start,end in zip(spans[::2],spans[1::2]):
+            assert 0 < end-start <= 8640000
+            measured+=end-start
+            occupied.update(range(start,end))
+        assert measured==round(event['activeSeconds']*100)
+    assert round(left['active']*100)==len(occupied)
     for selector in ['#metrics','#budget','#reason','#task']:
         assert await a.inner_text(selector)==await b.inner_text(selector)
     await b.context.set_offline(True)

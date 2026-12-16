@@ -23,11 +23,14 @@ service cloud.firestore {
     function valid(a, key) {
       return a.keys().hasOnly(['schemaVersion','attemptId','sessionId','gameId','gameVersion',
         'exerciseId','disciplineId','contentId','occurredAt','result','score','maxScore',
-        'activeSeconds','skillId','helpUsed','bloom','errorTags','rubricVersion'])
+        'claim','spansV1','clockErrorMs','activeSeconds','skillId','helpUsed','bloom','errorTags','rubricVersion'])
         && a.schemaVersion == 1 && a.attemptId == key && uuid(key) && uuid(a.sessionId)
         && id(a.gameId) && id(a.exerciseId) && id(a.disciplineId) && id(a.contentId)
         && a.gameVersion.matches('^[0-9]{1,8}[.][0-9]{1,8}[.][0-9]{1,8}$')
         && a.occurredAt is timestamp && score(a)
+        && (!('spansV1' in a) || (a.spansV1 is list && a.spansV1.size() <= 4096
+          && a.spansV1.size() % 2 == 0 && a.activeSeconds is number
+          && (a.clockErrorMs == null || (a.clockErrorMs is int && a.clockErrorMs >= 0))))
         && (a.get('activeSeconds',null) == null ||
           (a.activeSeconds is number && a.activeSeconds >= 0 && a.activeSeconds <= 86400))
         && (a.get('skillId',null) == null || id(a.skillId))
@@ -38,9 +41,25 @@ service cloud.firestore {
           && (a.errorTags.size()<1 || id(a.errorTags[0])) && (a.errorTags.size()<2 || id(a.errorTags[1]))
           && (a.errorTags.size()<3 || id(a.errorTags[2])) && (a.errorTags.size()<4 || id(a.errorTags[3]))));
     }
+    match /users/{uid}/backups/{key} {
+      allow get: if owner(uid);
+      allow create: if owner(uid) && uuid(key)
+        && request.resource.data.keys().hasOnly(['uid','backupId','version','sha256','registeredAt'])
+        && request.resource.data.uid == uid && request.resource.data.backupId == key
+        && request.resource.data.version == 1 && request.resource.data.registeredAt == request.time
+        && request.resource.data.sha256.matches('^[a-f0-9]{64}$');
+    }
+    function activeAttempt(uid,a) {
+      let session = get(/databases/$(database)/documents/users/$(uid)/sessions/$(a.sessionId)).data;
+      let lock = get(/databases/$(database)/documents/users/$(uid)/locks/$(a.gameId)).data;
+      return lock.sessionId == a.sessionId && session.state == 'ativa'
+        && session.gameId == a.gameId && session.claim == a.claim
+        && (session.contentId == null || session.contentId == a.contentId);
+    }
     match /users/{uid}/attempts/{key} {
       allow read: if owner(uid);
-      allow create: if owner(uid) && valid(request.resource.data,key);
+      allow create: if owner(uid) && valid(request.resource.data,key)
+        && activeAttempt(uid,request.resource.data);
     }
     match /users/{uid}/preferences/{game} {
       allow read: if owner(uid);
@@ -53,7 +72,9 @@ service cloud.firestore {
     }
     function validSession(s,key) {
       return s.keys().hasOnly(['updatedAt','sessionId','gameId','contentId','state','claim','blockId',
-          'taskId','disciplineId','date','duration','target','residual','reason','type'])
+          'taskId','disciplineId','date','duration','target','residual','reason','type','residualV1'])
+        && (!('residualV1' in s) || (s.state == 'encerrada' && s.residualV1 is string
+          && s.residualV1.size() <= 100000))
         && s.updatedAt == request.time
         && uuid(key) && s.sessionId == key && id(s.gameId) && uuid(s.claim)
         && (s.contentId == null || id(s.contentId))
@@ -101,9 +122,10 @@ service cloud.firestore {
           || !exists(/databases/$(database)/documents/users/$(uid)/locks/$(resource.data.gameId))
           || holder(uid,resource.data.gameId) != key)
         && resource.data.state != 'encerrada'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','state','claim','residual'])
-        && (request.resource.data.claim == resource.data.claim ||
-          (resource.data.state == 'pausada' && request.resource.data.state == 'ativa'));
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt','state','claim','residual','residualV1'])
+        && ((resource.data.state == 'pausada' && request.resource.data.state == 'ativa')
+          ? request.resource.data.claim != resource.data.claim
+          : request.resource.data.claim == resource.data.claim);
     }
     match /users/{uid}/settings/plan {
       allow get: if owner(uid);

@@ -1,4 +1,4 @@
-import { credited } from './tempo.mjs';
+import { credited, residualEvent } from './tempo.mjs';
 // Planejador experimental puro. Datas civis em São Paulo, semana iniciada na segunda.
 const calendar = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'});
 const dateOf = instant => calendar.format(new Date(instant));
@@ -37,10 +37,15 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
       planned += duration;
     }
   }
-  for (const [e,duration] of credited(attempts)) {
-    account(e.sessionId, e.legacy?.original?.day ?? dateOf(e.occurredAt), duration);
+  const timed=[...attempts];
+  for (const block of sessions.values()) {
+    const residual=residualEvent(block);
+    if (residual) timed.push(residual);
+    else account(block.sessionId,block.date,block.residual ?? 0);
   }
-  for (const block of sessions.values()) account(block.sessionId, block.date, block.residual ?? 0);
+  for (const [e,duration] of credited(timed)) {
+    account(e.sessionId, e.blockDay ?? e.legacy?.original?.day ?? dateOf(e.occurredAt), duration);
+  }
   const weeklyLeft = seconds(Math.max(0, weekly*60-used));
   let left = Math.max(0, Math.min(weeklyLeft, seconds(immediate*60-planned)));
   const tasks = [];

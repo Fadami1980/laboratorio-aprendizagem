@@ -59,13 +59,39 @@ export async function connect(alias, password, create = false) {
     });
   }
 
+  // A tela de diagnóstico usa uma reserva por tentativa. O ID da intenção
+  // sobrevive à perda da resposta do commit, sem guardar senha nem token.
+  const intent='demo-sgpa-intent-'+identity.uid;
+  async function reserve(copy) {
+    ready();
+    const previous=await transaction(db,store=>store.get(copy.attemptId));
+    if (previous) return save({...copy,claim:previous.event.claim},'pendente');
+    check(navigator.onLine,'Reserva requer conexão');
+    const sessionId=localStorage.getItem(intent) ?? copy.sessionId;
+    localStorage.setItem(intent,sessionId);
+    const key='sessions/'+sessionId;
+    const value={gameId:copy.gameId,contentId:copy.contentId,sessionId,claim:sessionId,
+      state:'ativa',blockId:null,residual:0};
+    try { await remote.writeEntity({key,value}); }
+    catch(error) {
+      const current=(await remote.entities()).get(key)?.value;
+      if (current?.state!=='ativa' || current.claim!==sessionId ||
+          current.gameId!==copy.gameId || current.contentId!==copy.contentId) {
+        if (current?.state==='encerrada') localStorage.removeItem(intent);
+        throw error;
+      }
+    }
+    await save({...copy,sessionId,claim:sessionId},'pendente');
+    localStorage.removeItem(intent);
+  }
+
   return {
     logout() { closed = true; db.close(); },
     rows,
     async record(event,manifest) {
       const copy = structuredClone(event);
       validateAttempt(copy,manifest);
-      await save(copy,'pendente');
+      await navigator.locks.request(intent,()=>reserve(copy));
     },
     async sync() {
       const failures = [];
@@ -75,12 +101,20 @@ export async function connect(alias, password, create = false) {
         try {
           const confirmed = await remote.put(event);
           check(canonical(confirmed) === canonical(event),'Conflito de identificador');
+          const key='sessions/'+event.sessionId;
+          const row=(await remote.entities()).get(key);
+          check(row && row.value.claim===event.claim,'Posse divergente');
+          if (row.value.state!=='encerrada') {
+            ready();
+            await remote.writeEntity({key,revision:row.revision,value:{...row.value,state:'encerrada'}});
+          }
           await save(event,'sincronizado');
         } catch (error) {
           await save(event,'erro');
           failures.push(error);
         }
       }
+      if (failures.length) throw failures[0];
       ready();
       await remote.pull(async events => {
         for (const event of events) {
@@ -88,7 +122,6 @@ export async function connect(alias, password, create = false) {
           await save(event,'sincronizado');
         }
       });
-      if (failures.length) throw failures[0];
       return rows();
     },
     async settings() {

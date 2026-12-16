@@ -60,6 +60,22 @@ async def run():
         await i.send(a)
         await i.send(b)
         await expect(b.locator('#pause')).to_have_text('Retomar')
+        # Perder a resposta da transferência depois de o lote ser aceito.
+        committed=asyncio.Event()
+        async def interrupt(route):
+            if route.request.url.endswith(':commit') and route.request.method=='POST':
+                response=await route.fetch()
+                assert response.ok
+                committed.set()
+                await route.abort()
+            else:
+                await route.continue_()
+        await b.route(i.firestore,interrupt)
+        await b.click('#pause')
+        await asyncio.wait_for(committed.wait(),10)
+        await expect(b.locator('#status')).to_contain_text('Retomada não confirmada')
+        await expect(b.locator('#exercise')).to_be_hidden()
+        await b.unroute(i.firestore,interrupt)
         await b.click('#pause')
         await expect(b.locator('#pause')).to_have_text('Pausar')
         await synced(b)

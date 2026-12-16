@@ -1,3 +1,4 @@
+import { residualEvent } from './tempo.mjs';
 import { check, validateManifest, validateAttempt } from './validacao.mjs';
 import { createAttempts } from './tentativas.mjs';
 import { createSessions } from './sessoes.mjs';
@@ -79,6 +80,7 @@ function build(sessions, bindHistory) {
         check(value.blockId===value.sessionId && value.duration>0 &&
           value.target>=value.duration && value.residual>=0 &&
           value.residual<=value.duration,'Bloco remoto inválido');
+        residualEvent(value);
         blocks.set(value.sessionId,structuredClone(value));
       }
     },
@@ -114,11 +116,17 @@ function build(sessions, bindHistory) {
         taskId:[task.date,task.disciplineId,task.contentId].join('/')});
       return sessionId;
     },
-    finishBlock(id, residual) {
+    finishBlock(id, timing) {
+      const residual=timing?.activeSeconds ?? timing;
       check(blocks.has(id) && Number.isFinite(residual) && residual >= 0 &&
         residual <= blocks.get(id).duration, 'Tempo inválido');
       sessions.endSession(id);
-      blocks.get(id).residual = residual;
+      const block=blocks.get(id);
+      block.residual=residual;
+      if (typeof timing==='object') {
+        block.residualV1=JSON.stringify(timing);
+        residualEvent(block);
+      }
     },
     openSession: sessions.openSession,
     pauseSession: sessions.pauseSession,

@@ -1,4 +1,4 @@
-import { activeTime } from '../sgpa/tempo.mjs';
+import { activeTime, activeClock } from '../sgpa/tempo.mjs';
 import { loadCatalog } from '../sgpa/catalogo.mjs';
 import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
@@ -13,7 +13,7 @@ const bank = Array.from({length:121}, (_, i) => {
   const a = Math.floor(i/11), b = i%11;
   return { id: 'soma:'+a+':'+b, text: a+' + '+b, sum: a+b };
 });
-let core, session, question, busy = false, elapsed = 0, total = 0, last, action;
+let timer, core, session, question, busy = false, elapsed = 0, total = 0, last, action;
 const history = () => core.byContent(contentId);
 function running() {
   return session?.state === 'ativa' && !busy && !document.hidden;
@@ -22,10 +22,17 @@ function resetClock() { last = action = performance.now(); }
 function tick() {
   if (!session) return;
   const now = performance.now();
-  if (running() && now-action < 60000) elapsed += Math.min(1.25,(now-last)/1000);
+  if (running() && now-action < 60000 && timer) {
+    const from=Math.max(last,now-1250);
+    const remaining=limit ? Math.max(0,limit-total-elapsed)*1000 : Infinity;
+    timer.add(from,Math.min(now,from+remaining));
+    elapsed=timer.elapsed();
+  }
   last = now;
   if (limit) elapsed = Math.min(elapsed, Math.max(0,limit-total));
-  el('time').textContent = 'Ativo · '+(total+elapsed).toFixed(1)+' s';
+  const estimated=timer?.uncertainty(now)==null;
+  el('time').textContent = 'Ativo · '+(total+elapsed).toFixed(1)+' s'+
+    (estimated ? ' · horário incerto' : ' · horário estimado');
 }
 function expired() {
   return limit && total+elapsed >= limit-1e-8;
@@ -52,11 +59,13 @@ async function perform(task) {
     resetClock();
     controls();
   } catch (error) {
-    if (error.message.startsWith('Já existe sessão ativa') ||
+    if (error.message.startsWith('Reserva') || error.message.startsWith('Já existe sessão ativa') ||
         error.message.startsWith('Retomada') || error.message.startsWith('Aguarde')) {
       busy = false;
       controls();
-      if (error.message.startsWith('Já existe sessão ativa')) {
+      if (error.message.startsWith('Reserva')) {
+        el('status').textContent=error.message;
+      } else if (error.message.startsWith('Já existe sessão ativa')) {
         el('status').textContent = error.message + '. Pause no outro dispositivo ou atualize a página.';
       } else if (!core.openSession(gameId)) {
         el('exercise').hidden = false;
@@ -89,6 +98,7 @@ function stats() {
   el('stats').textContent = 'Acertos · '+attempts.filter(e => e.score === 1).length+' de '+attempts.length;
 }
 function next() {
+  timer=activeClock(core.clock?.());
   question = selectExercise(bank, history(), session.sessionId);
   elapsed = 0;
   el('eq').textContent = question.text;
@@ -130,7 +140,7 @@ el('pause').onclick = () => perform(async () => {
 });
 function finish() {
   perform(async () => {
-  if (limit) await core.finishBlock(session.sessionId,Math.round(elapsed*100)/100);
+  if (limit) await core.finishBlock(session.sessionId,timer.evidence(performance.now()));
   else await core.endSession(session.sessionId);
   el('exercise').hidden = false;
   menu('Sessão encerrada. '+el('stats').textContent+' · '+(total+(limit ? elapsed : 0)).toFixed(2)+' s');
@@ -155,7 +165,7 @@ function enter(key) {
     schemaVersion:1, attemptId:crypto.randomUUID(), sessionId:session.sessionId,
     gameId, gameVersion, disciplineId, contentId, exerciseId:question.id,
     result:correct ? 'correct' : 'incorrect', score:Number(correct), maxScore:1,
-    activeSeconds:Math.round(elapsed*100)/100, occurredAt:new Date().toISOString()
+    ...timer.evidence(performance.now())
   };
   perform(async () => {
     el('status').textContent = 'Gravando…';

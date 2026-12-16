@@ -29,7 +29,9 @@ export function entities(local) {
     const key='sessions/'+id;
     const row=rows.get(key);
     check(row && !row.claiming && !row.foreign,'Sessão em uso em outro dispositivo');
-    change(key,{...row.value,state,residual});
+    const timing=typeof residual==='object' ?
+      {residual:residual.activeSeconds,residualV1:JSON.stringify(residual)} : {residual};
+    change(key,{...row.value,state,...timing});
     return state;
   }
   function apply(row,discardUnconfirmed=false) {
@@ -41,6 +43,7 @@ export function entities(local) {
     }
   }
   return {
+    sessionRow:id=>structuredClone(rows.get('sessions/'+id)),
     entities:()=>structuredClone([...rows.values()]),
     discover(manifests,invalid) {
       const previous = new Set(local.manifests().map(m=>m.gameId));

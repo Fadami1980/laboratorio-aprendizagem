@@ -9,6 +9,7 @@ export function renderMath(events, providers) {
   const [suggestion] = recommend(s, providers);
   const metrics = document.getElementById('metrics');
   metrics.replaceChildren();
+  const uncertain=events.some(e=>e.activeSeconds!=null && e.clockErrorMs==null);
   const seconds = s.activeSeconds?.toLocaleString('pt-BR', {maximumFractionDigits:2});
   for (const [label,value] of [
     ['Precisão recente · até 50', accuracy(s.recent)],
@@ -16,7 +17,7 @@ export function renderMath(events, providers) {
     ['Aquisição inicial', s.acquired+' de 121'],
     ['Revisões devidas', s.reviews],
     ['Em aquisição com prática devida', s.due-s.reviews],
-    ['Tempo ativo acumulado', seconds == null ? 'Sem medida' : seconds+' s']
+    ['Tempo ativo acumulado', seconds == null ? 'Sem medida' : seconds+' s'+(uncertain ? ' · horário incerto' : ' · horário estimado')]
   ]) {
     const title = document.createElement('dt');
     title.textContent = label;

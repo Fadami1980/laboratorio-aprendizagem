@@ -88,8 +88,8 @@ async def run(p):
     await action(a,'sync','sincronizado · 3')
     print('D04 OK')
 
-    await a.context.set_offline(True)
     await action(a,'record','pendente')
+    await a.context.set_offline(True)
     await action(a,'sync','erro')
     await a.context.set_offline(False)
     await a.reload()
@@ -99,7 +99,17 @@ async def run(p):
     await action(b,'sync','sincronizado · 4')
     print('D07 OK')
 
-    await asyncio.gather(*(action(page,'record','pendente') for page in pages))
+    # Os dois perfis disputam a mesma reserva. Ambos registram, por turnos.
+    await asyncio.gather(*(page.click('#record') for page in pages))
+    for page in pages:
+        await expect(page.locator('#record')).to_be_enabled()
+    winners=[page for page in pages if 'pendente' in await page.inner_text('#state')]
+    assert len(winners)==1
+    winner=winners[0]
+    loser=b if winner==a else a
+    await expect(loser.locator('#state')).to_contain_text('erro')
+    await action(winner,'sync','sincronizado')
+    await action(loser,'record','pendente')
     await asyncio.gather(*(action(page,'sync','sincronizado') for page in pages))
     for page in pages:
         await action(page,'sync','sincronizado · 6')

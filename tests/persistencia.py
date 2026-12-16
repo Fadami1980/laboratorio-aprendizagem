@@ -95,7 +95,12 @@ def check_backup(page, event):
     page.evaluate("""async e => {
       const attemptId = crypto.randomUUID();
       await core.record({...e,attemptId});
-      await target.record({...e,attemptId,score:0,result:'incorrect'});
+      // A recuperação não permite jogar. Criar uma divergência de diário
+      // mediante configuração local e manter o teste de recusa sem escrita.
+      if (target.openSession(e.gameId)) throw Error('Sessão reativada');
+      try { await target.record({...e,attemptId,score:0,result:'incorrect'}); throw Error('Ativação'); }
+      catch(error){if (!error.message.includes('Recuperação isolada')) throw error}
+      await target.configurePlan({weekly:100,immediate:10,mode:'general'});
       window.conflict = await core.exportBackup();
     }""", event)
     before = entries()

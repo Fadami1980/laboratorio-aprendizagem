@@ -46,7 +46,22 @@ export function emulator({uid,token}) {
   if (!/^[a-zA-Z0-9_-]+$/.test(uid)) throw Error('Conta inválida');
   const base = root+uid+'/';
   const parent = base.slice(0,-1);
-  const query = structuredQuery => request(parent+':runQuery',token,'POST',{structuredQuery});
+  let clock;
+  async function query(structuredQuery) {
+    const start=performance.now();
+    const rows=await request(parent+':runQuery',token,'POST',{structuredQuery});
+    const end=performance.now(), server=Date.parse(rows[0]?.readTime);
+    if (Number.isFinite(server) && (!clock || end-start < clock.rtt || end-clock.at>60000))
+      clock={origin:server-(start+end)/2,rtt:end-start,at:end};
+    return rows;
+  }
+  async function verifyBackup(id,sha256) {
+    const doc=await request(base+'backups/'+id,token);
+    const record=unpack(doc);
+    if (record.uid!==uid || record.backupId!==id || record.version!==1 ||
+        record.sha256!==sha256 || !doc.fields.registeredAt?.timestampValue)
+      throw Error('Registro de backup divergente');
+  }
   const seen = new Set();
   const cache = new Map(), since = new Map();
   async function changes(collection) {
@@ -79,6 +94,17 @@ export function emulator({uid,token}) {
     if (firstRead) since.set(collection,new Date(firstRead).toISOString());
   }
   return {
+    clock:()=>clock && {...clock},
+    verifyBackup,
+    async registerBackup(id,sha256) {
+      const update={name:documents+'/users/'+uid+'/backups/'+id,
+        ...documentBody({uid,backupId:id,version:1,sha256})};
+      const writes=[{update,currentDocument:{exists:false},updateTransforms:[
+        {fieldPath:'registeredAt',setToServerValue:'REQUEST_TIME'}
+      ]}];
+      await request(endpoint+':commit',token,'POST',{writes});
+      await verifyBackup(id,sha256);
+    },
     async put(event) {
       const url = base+'attempts/'+encodeURIComponent(event.attemptId);
       try {

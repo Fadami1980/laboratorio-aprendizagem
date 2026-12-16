@@ -9,6 +9,13 @@ const event = {schemaVersion:1,attemptId:uid(),sessionId:uid(),gameId:'lab',
   gameVersion:'1.0.0',disciplineId:'teste',exerciseId:'item',contentId:'teste.item',
   result:'correct',score:1,maxScore:1,occurredAt:new Date().toISOString()};
 const service = emulator(owner);
+await assert.rejects(service.put(event),{status:403});
+const seed={gameId:event.gameId,sessionId:event.sessionId,claim:uid(),state:'ativa',
+  residual:0,contentId:null,blockId:null};
+const seedKey='sessions/'+seed.sessionId;
+const lease=await service.writeEntity({key:seedKey,value:seed});
+event.claim=seed.claim;
+await assert.rejects(service.put({...event,claim:uid()}),{status:403});
 assert.deepEqual(await service.put(event),event);
 assert.deepEqual(await service.list(),[event]);
 const url = 'http://127.0.0.1:8080/v1/projects/demo-sgpa/databases/(default)/documents/users/'+owner.uid+'/attempts/';
@@ -39,6 +46,9 @@ await denied(event.attemptId,owner.token,'DELETE');
 assert.deepEqual(await service.list(),[event]);
 console.log('S03 imutabilidade OK');
 
+await service.writeEntity({key:seedKey,revision:lease.revision,value:{...seed,state:'encerrada'}});
+await assert.rejects(service.put({...event,attemptId:uid()}),{status:403});
+assert.deepEqual(await service.put(event),event);
 const sid=uid(), key='sessions/'+sid;
 const session={sessionId:sid,claim:sid,gameId:'lab',contentId:null,blockId:null,state:'ativa',residual:0};
 const pref={gameId:'lab',gameVersion:'1.0.0',state:'ativo'};
@@ -65,3 +75,21 @@ const winner=race.find(r=>r.status==='fulfilled').value;
 const end=await write({...winner.value,state:'encerrada'},winner.revision);
 await forbidden(write(winner.value,end.revision));
 console.log('Sessão exclusiva, encerramento, preferência e isolamento OK');
+
+// Registro de backup. A regra vincula a emissão à conta e ao horário do servidor.
+const bid=uid(), digest='a'.repeat(64), path='../backups/'+bid;
+await service.registerBackup(bid,digest);
+await service.verifyBackup(bid,digest);
+await assert.rejects(service.verifyBackup(bid,'b'.repeat(64)),/divergente/);
+const original=(await (await raw(path,owner.token,'GET')).json()).fields;
+await denied(path,null,'GET');
+await denied(path,other.token,'GET');
+await denied(path,owner.token,'DELETE');
+await denied(path,owner.token,'PATCH',{...original,sha256:{stringValue:'b'.repeat(64)}});
+for (const token of [other.token,owner.token]) {
+  const fake=uid();
+  await denied('../backups/'+fake,token,'PATCH',{...original,backupId:{stringValue:fake},
+    uid:{stringValue:other.uid},registeredAt:{timestampValue:'2020-01-01T00:00:00Z'}});
+}
+await service.verifyBackup(bid,digest);
+console.log('S01–S03 · registro de backup protegido contra leitura cruzada, falsificação e alteração');

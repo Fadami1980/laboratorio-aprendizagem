@@ -17,10 +17,10 @@ const key='sessions/'+active.value.sessionId;
 assert.equal((await b.entities()).get(key).value.state,'ativa');
 await a.writeEntity({key,revision:active.revision,value:{...active.value,state:'pausada'}});
 assert.equal((await b.entities()).get(key).value.state,'pausada');
-await start(b);
+const next=await start(b);
 assert.equal([...(await a.entities()).values()].filter(r=>r.value.state==='ativa').length,1);
 
-const push = occurredAt => a.put({schemaVersion:1,attemptId:id(),sessionId:active.value.sessionId,
+const push = occurredAt => a.put({schemaVersion:1,attemptId:id(),sessionId:next.value.sessionId,claim:next.value.claim,
   gameId:'lab',gameVersion:'1.0.0',disciplineId:'teste',exerciseId:'item',contentId:'teste.item',
   result:'correct',score:1,maxScore:1,occurredAt});
 const saved=[];

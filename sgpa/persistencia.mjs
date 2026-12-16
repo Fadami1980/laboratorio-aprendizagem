@@ -1,3 +1,4 @@
+import { emulator, resume } from './emulador.mjs';
 import { entities } from './entidades.mjs';
 import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
 import { legacyCommands, legacyReplay } from './migracao.mjs';
@@ -107,10 +108,30 @@ function open(name) {
   });
 }
 
-export async function openExperimentalCore({ restoreLab = false, account = null } = {}) {
+// Recuperação sem escrita. O arquivo original permanece disponível byte por byte.
+// A projeção interna não expõe comandos, fila executável ou sessões jogáveis.
+export async function inspectBackup(text) {
+  const entries = await decodeBackup(text,null,null,true);
+  const data = replay(entries);
+  return Object.freeze({original:text, entries:structuredClone(entries),
+    count:data.count(), pending:data.outbox().pending.length,
+    byContent:id=>data.byContent(id), verified:false});
+}
+
+export async function openExperimentalCore({ restoreLab = false, account = null,
+    token = null, localProfile = null } = {}) {
+  check(!localProfile || (!account && !token && !restoreLab),'Perfil local incompatível');
+  let registry = null;
+  if (account !== null) {
+    check(!restoreLab && typeof token==='string' && token.length>0,'Autenticação obrigatória');
+    const identity=await resume(token);
+    check(identity.uid===account,'Titular divergente');
+    registry=emulator(identity);
+  } else if (localProfile) account=localProfile;
   const name = restoreLab ? recovery : laboratory;
   check(account === null || (typeof account === 'string' && /^[a-zA-Z0-9_-]+$/.test(account)), 'Conta inválida');
-  const db = await open(account ? 'demo-sgpa-integrado-'+account : name);
+  const db = await open(localProfile ? 'sgpa-perfil-local-'+account :
+    account ? 'demo-sgpa-integrado-'+account : name);
   // Duas projeções alternadas. Só publicamos a candidata após o commit.
   // Um abort descarta a candidata, sem modificar a visão confirmada.
   let projection, spare, length = 0, spareLength = 0;
@@ -172,6 +193,8 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
                 'Conflito de identificadores ou histórico divergente');
             }
             const suffix = incoming.slice(common);
+            if (suffix.length && args[1]!=='migration' && (localProfile || (!registry && !restoreLab)))
+              throw Error('Use recuperação isolada para arquivos sem registro');
             suffix.forEach(entry => log.add(entry));
             if (suffix.length) {
               next = replay(incoming);
@@ -182,6 +205,13 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
           }
           if (!action) return;
           exclusive(next, action, args);
+          if (restoreLab && ['record','resumeSession','startSession','startBlock'].includes(action))
+            throw Error('Recuperação isolada sem prática ativa');
+          if (registry && action==='record') {
+            const row=next.sessionRow(args[0].sessionId);
+            check(row?.revision && !row.foreign && !row.dirty && row.value.state==='ativa' &&
+              row.value.claim===args[0].claim,'Reserva não confirmada. Evidência não gravada.');
+          }
           const entry = { version: 1, sequence: size + 1, action, args };
           result = apply(next, entry, entry.sequence);
           if (result !== 'reenvio' && result !== 'inalterado') {
@@ -203,6 +233,32 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
     db.close();
     throw error;
   }
+  async function begin(action,...args) {
+    if (!registry) return transact(action,...args);
+    check(navigator.onLine,'Reserva requer conexão');
+    const id=await transact(action,...args);
+    const row=projection.sessionRow(id);
+    try {
+      const result=await registry.writeEntity(row);
+      await transact('entityRevision',row.key,row.generation,result,'ack');
+    } catch (error) {
+      if (error.status===409 || error.status===412 || error.status===400 || error.status===403) {
+        // Só abandonar a intenção se o servidor confirmar outro titular
+        // da reserva e a ausência desta sessão. Nenhuma jogada foi liberada.
+        const docs=await registry.entities();
+        if (!docs.has(row.key) && [...docs.values()].some(({value})=>
+          value.gameId===row.value.gameId && value.state==='ativa')) {
+          await transact('endSession',id);
+          throw Error('Já existe sessão ativa neste jogo');
+        }
+      }
+      // O commit pode ter ocorrido apesar da perda da resposta. Nunca iniciar
+      // outra sessão às cegas. A reconciliação usa o mesmo ID e a mesma posse.
+      throw Error('Reserva pendente. Sincronize para recuperar a sessão.');
+    }
+    return id;
+  }
+
   return {
     async migrateV21(text) {
       check(!account, 'Migração permitida apenas no laboratório local');
@@ -212,39 +268,57 @@ export async function openExperimentalCore({ restoreLab = false, account = null 
         return { ...entry, crc: checksum(entry) };
       });
       replay(entries);
-      return transact('restore', entries);
+      return transact('restore', entries,'migration');
     },
-    exportBackup: async () => encodeBackup(name, await transact('export'), account),
+    exportBackup: async () => encodeBackup(name, await transact('export'), account, registry),
     async importBackup(text) {
-      const entries = await decodeBackup(text, account);
-      replay(entries); // Validar todo o diário antes de abrir a transação de escrita.
+      const entries = await decodeBackup(text, account, registry);
+      const saved=replay(entries);
+      if (registry) check(!saved.outbox().pending.length && !saved.outbox().dirty &&
+        !saved.entities().some(r=>r.dirty || r.value.state==='ativa'),
+        'Backup com operações em curso. Use recuperação isolada.');
       return transact('restore', entries);
     },
     ...(account ? {
       entities: () => projection.entities(),
       entityRevision: (...args) => transact('entityRevision',...args),
-      claimSession: id => transact('claimSession',id,crypto.randomUUID()),
+      claimSession: async id => {
+        if (registry) check(navigator.onLine,'Retomada requer conexão');
+        return transact('claimSession',id,crypto.randomUUID());
+      },
       outbox: () => projection.outbox(),
       confirmed: events => transact('confirmed',events),
       planRevision: (...args) => transact('planRevision',...args)
     } : {}),
     planning: () => projection.planning(),
     configurePlan: value => transact('configurePlan', value),
-    startBlock: task => transact('startBlock', task, crypto.randomUUID()),
+    startBlock: task => begin('startBlock', task, crypto.randomUUID()),
     finishBlock: (id, residual) => transact('finishBlock', id, residual),
     manifests: () => projection.manifests(),
     discover: (manifests,invalid=[]) => transact('discover',manifests,invalid),
     archive: id => transact('archive',id),
     gameStatus: id => projection.gameStatus(id),
-    openSession: id => projection.openSession(id),
+    openSession(id) {
+      if (restoreLab) return null;
+      const current=projection.openSession(id);
+      if (registry && current?.state==='ativa') {
+        const row=projection.sessionRow(current.sessionId);
+        if (!row?.revision || row.dirty || row.foreign) return null;
+      }
+      return current;
+    },
     register: manifest => transact('register', manifest),
     activate: id => transact('activate', id),
     startSession: (id, content = null, session = crypto.randomUUID()) =>
-      transact('startSession', id, content, session),
+      begin('startSession', id, content, session),
     pauseSession: id => transact('pauseSession', id),
-    resumeSession: id => transact('resumeSession', id),
+    resumeSession: async id => {
+      check(!registry,'Retomada requer reserva confirmada');
+      return transact('resumeSession', id);
+    },
     endSession: id => transact('endSession', id),
-    record: event => transact('record', event),
+    record: event => transact('record', registry ?
+      {...event,claim:projection.sessionRow(event.sessionId)?.value.claim} : event),
     count: () => projection.count(),
     byContent(id) {
       const events = projection.byContent(id);

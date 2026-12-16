@@ -1,4 +1,4 @@
-import { openExperimentalCore } from '../sgpa/persistencia.mjs';
+import { openExperimentalCore, inspectBackup } from '../sgpa/persistencia.mjs';
 import { emulator, signIn, resume } from '../sgpa/emulador.mjs';
 import { reconcile } from '../sgpa/replicacao.mjs';
 
@@ -19,6 +19,17 @@ box.innerHTML = `
     <button id="send">Sincronizar agora</button> <button id="exit">Sair</button>
     <small>Respostas, sessões, tarefas, preferências e plano no emulador. Pause antes de trocar de dispositivo.</small>
   </div>
+  <details>
+    <summary>Backup experimental</summary>
+    <small>Use apenas arquivos fictícios. A inspeção local não ativa sessões nem envia pendências.</small>
+    <input type="file" id="sourceBackup" accept=".json" aria-label="Backup fictício" style="max-width:100%">
+    <button id="inspectBackup">Inspecionar localmente</button>
+    <span id="backupActions" hidden>
+      <button id="downloadBackup">Registrar e baixar</button>
+      <button id="restoreBackup">Restaurar arquivo registrado</button>
+    </span>
+    <output id="backupStatus" role="status"></output>
+  </details>
   <div id="collision" hidden>
     <p id="differences"></p>
     <button id="mine">Manter local</button> <button id="theirs">Usar remoto</button>
@@ -27,6 +38,25 @@ document.body.prepend(box);
 const el = id=>box.querySelector('#'+id);
 const state = text=>{el('network').textContent=text;};
 const channel = new BroadcastChannel(key);
+function backupAction(id,operation) {
+  el(id).onclick=async()=>{
+    const status=el('backupStatus');
+    status.textContent='Verificando…';
+    el(id).disabled=true;
+    try {
+      const file=el('sourceBackup').files[0];
+      if (!file && id!=='downloadBackup') throw Error('Selecione um arquivo.');
+      status.textContent=await operation(file);
+    } catch (error) {
+      status.textContent='Operação não concluída. '+error.message;
+    } finally { el(id).disabled=false; }
+  };
+}
+backupAction('inspectBackup',async file=>{
+  const view=await inspectBackup(await file.text());
+  return 'Inspeção isolada, sem comprovação de autoria. Tentativas: '+view.count+
+    '. Pendências preservadas no arquivo: '+view.pending+'.';
+});
 let core, identity;
 function leave() {
   sessionStorage.removeItem(key);
@@ -65,8 +95,24 @@ export async function workspace(redraw) {
     throw Error('Conta não verificada');
   }
   el('identity').textContent='Emulador · '+identity.uid.slice(0,6);
-  core = await openExperimentalCore({account:identity.uid});
+  core = await openExperimentalCore({account:identity.uid,token});
   const remote = emulator(identity);
+  el('backupActions').hidden=false;
+  backupAction('downloadBackup',async()=>{
+    const text=await core.exportBackup();
+    if (!box.isConnected) return '';
+    const link=document.createElement('a');
+    link.download='sgpa-experimental.json';
+    link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+    return 'Registro confirmado no emulador. Guarde o arquivo em local seguro.';
+  });
+  backupAction('restoreBackup',async file=>{
+    const count=await core.importBackup(await file.text());
+    if (count) location.reload();
+    return count ? 'Histórico restaurado.' : 'Histórico já presente.';
+  });
   let running=false, again=false, initialized=false;
   const describe = value=>value ? value.immediate+' min hoje, '+value.weekly+' min/semana, '+value.mode : 'sem plano';
   async function send() {
@@ -103,8 +149,9 @@ export async function workspace(redraw) {
         const {pending,dirty} = core.outbox();
         state(pending.length || dirty || core.entities().some(r=>r.dirty) || again ? 'pendente' : 'sincronizado');
       }
-    } catch {
-      state(navigator.onLine ? 'erro · tente reenviar' : 'pendente · sem conexão');
+    } catch (error) {
+      state(navigator.onLine ? ([403,409,412].includes(error.status) ?
+        'erro · conflito de reserva ou permissão. Pendências preservadas.' : 'erro · tente reenviar') : 'pendente · sem conexão');
     } finally {
       running=false;
       if (initialized) redraw();
@@ -118,13 +165,21 @@ export async function workspace(redraw) {
   initialized=true;
   function save(method) {
     return async (...args)=>{
-      const result = await method(...args);
+      let result;
+      try { result = await method(...args); }
+      catch (error) {
+        if (error.message.startsWith('Já existe sessão ativa')) void send();
+        if (error.message.startsWith('Reserva pendente')) {
+          state('erro · reserva pendente. Sincronize antes de jogar.');
+        }
+        throw error;
+      }
       state('pendente');
       void send();
       return result;
     };
   }
-  const api = {...core};
+  const api = {...core, clock:remote.clock};
   for (const name of ['record','configurePlan','activate','archive','startSession','startBlock',
     'pauseSession','endSession','finishBlock']) api[name]=save(core[name]);
   api.resumeSession = async id => {
