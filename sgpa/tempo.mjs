@@ -87,3 +87,22 @@ export function residualEvent(block) {
     occurredAt:data.occurredAt,activeSeconds:data.activeSeconds,spansV1:data.spansV1,
     clockErrorMs:data.clockErrorMs,blockDay:block.date};
 }
+
+// Adaptador para questões de blocos planejados. O jogo identifica a questão
+// e mede atividade. O núcleo mantém um único rascunho até registrar a resposta.
+export function questionRecovery(context, report) {
+  function restore(core,session) {
+    const draft=core.draft(session.sessionId);
+    return {exerciseId:draft?.exerciseId,helpUsed:draft?.helpUsed??false,
+      timer:activeClock(core.clock?.(),performance.timeOrigin,draft?.timing)};
+  }
+  async function save(pausing=false) {
+    const {core,session,planned,busy,answered,timer,exerciseId,helpUsed=false}=context();
+    if (!planned || session?.state!=='ativa' || answered || (busy&&!pausing) || !timer?.elapsed()) return;
+    await core.checkpoint(session.sessionId,{exerciseId,helpUsed,timing:timer.evidence(performance.now())});
+  }
+  const flush=()=>save().catch(error=>report('Tempo não confirmado. '+error.message));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
+  window.addEventListener('pagehide',flush);
+  return {restore,pause:()=>save(true),pulse:()=>{if(!document.hidden) flush();}};
+}

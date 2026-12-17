@@ -108,3 +108,18 @@ for(const content of [hiato,ditongo,null]) test('Etapa 29 · variedade e recuper
   assert.equal(ids[2],ids[0]);
   assert.equal(new Set(ids.slice(-32)).size,eligible.length);
 });
+for (const content of [null,hiato,ditongo]) test("Etapa 31 · erros concentrados · "+content,()=>{
+ const history=[], words=[], target=content===ditongo?'caixa':'saída';
+ for(let n=0;n<400;n++){
+   const item=selectExercise(summarizeProgress(history,new Date(+date+n*1000)),content);
+   const bad=item.word===target;
+   const response=item.bloom==='aplicar'?(bad?[]:item.cuts):(bad?(item.contentId===hiato?ditongo:hiato):item.contentId);
+   words.push(item.word);
+   history.push(event(item,response,{occurredAt:new Date(+date+n*1000).toISOString()}));
+ }
+ const tail=words.slice(-200);
+ const eligible=bank.filter(i=>!content||i.contentId===content);
+ assert.deepEqual(new Set(tail),new Set(eligible.map(i=>i.word)));
+ assert.ok(tail.filter(word=>word===target).length>=66);
+ for(let n=200;n<400;n+=20) assert.ok(new Set(words.slice(n,n+20)).size>=4);
+});

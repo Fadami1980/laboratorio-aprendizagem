@@ -1,6 +1,6 @@
 import {workspace} from './conta.mjs';
 import {loadCatalog,inventory} from '../sgpa/catalogo.mjs';
-import {activeClock,activeTime} from '../sgpa/tempo.mjs';
+import {activeClock,activeTime,questionRecovery} from '../sgpa/tempo.mjs';
 import {bank,summarizeProgress,selectExercise,evaluate,labels} from '../sgpa/portugues.mjs';
 import {planFor} from './perfis.mjs';
 
@@ -79,27 +79,15 @@ function tick() {
   if(session && timer) el('elapsed').textContent=(used+timer.elapsed()).toFixed(1)+' s · horário '+
     (timer.uncertainty(now)==null?'incerto':'estimado');
 }
-// O diário guarda a questão em andamento, nunca uma tentativa fictícia.
-// Cada instantâneo substitui a projeção anterior, sem somar o intervalo.
-async function checkpoint() {
-  if (!limit || session?.state!=='ativa' || answered || !timer || !timer.elapsed()) return;
-  await core.checkpoint(session.sessionId,{exerciseId:item.exerciseId,helpUsed:help,
-    timing:timer.evidence(performance.now())});
-}
+const recovery=questionRecovery(
+  ()=>({core,session,planned:limit,busy,answered,timer,exerciseId:item?.exerciseId,helpUsed:help}),status);
 const expired=()=>limit!=null && used+timer.elapsed()>=limit-1e-8;
 setInterval(()=>{
   tick();
-  if(!document.hidden) interrupt();
+  recovery.pulse();
   if(session?.state==='ativa'&&!busy&&expired()&&!answered) run(finish);
 },150);
-function interrupt() {
-  if (!busy) checkpoint().catch(error=>status('Tempo não confirmado. '+error.message));
-}
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) interrupt();
-  last=performance.now();
-});
-window.addEventListener('pagehide',interrupt);
+document.addEventListener('visibilitychange',()=>{last=performance.now();});
 async function run(fn) {
   if (busy) return;
   const previous=document.activeElement;
@@ -120,13 +108,13 @@ function preview() {
   el('word').textContent=[...item.word].map((letter,i)=>(cuts.has(i)?'·':'')+letter).join('');
 }
 function question() {
-  const draft=limit && core.draft(session.sessionId);
+  const draft=recovery.restore(core,session);
   item=bank.find(i=>i.exerciseId===draft?.exerciseId) ?? selectExercise(summarizeProgress(history()),session.contentId);
   cuts.clear();
   choice=null;
   answered=false;
   help=draft?.helpUsed??false;
-  timer=activeClock(core.clock?.(),performance.timeOrigin,draft?.timing);
+  timer=draft.timer;
   last=performance.now();
   el('feedback').textContent=el('hint').textContent='';
   el('actions').hidden=false;
@@ -166,7 +154,7 @@ function show(current) {
   el('exercise').hidden=session.state!=='ativa';
   el('pause').textContent=el('exercise').hidden?'Retomar':'Pausar';
   question();
-  status(el('exercise').hidden?'Sessão pausada. Retome com uma nova questão.':'');
+  status(el('exercise').hidden?'Sessão pausada. Retome quando quiser.':'');
 }
 async function finish() {
   if(limit) await core.finishBlock(session.sessionId,timer.evidence(performance.now()));
@@ -204,7 +192,7 @@ el('submit').onclick=()=>run(async()=>{
 el('next').onclick=()=>run(async()=>{if(expired()) return finish();question();status('');});
 el('pause').onclick=()=>run(async()=>{
   const pause=session.state==='ativa';
-  if(pause) await checkpoint();
+  if(pause) await recovery.pause();
   session.state=await (pause?core.pauseSession:core.resumeSession)(session.sessionId);
   el('exercise').hidden=pause;
   el('pause').textContent=pause?'Retomar':'Pausar';

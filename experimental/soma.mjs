@@ -1,4 +1,4 @@
-import { activeTime, activeClock } from '../sgpa/tempo.mjs';
+import { activeTime, questionRecovery } from '../sgpa/tempo.mjs';
 import { loadCatalog } from '../sgpa/catalogo.mjs';
 import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
@@ -15,6 +15,9 @@ const bank = Array.from({length:121}, (_, i) => {
 });
 let timer, core, session, question, busy = false, elapsed = 0, total = 0, last, action;
 const history = () => core.byContent(contentId);
+const recovery=questionRecovery(
+  ()=>({core,session,planned:limit,busy,timer,exerciseId:question?.id}),
+  message=>{el('status').textContent=message;});
 function running() {
   return session?.state === 'ativa' && !busy && !document.hidden;
 }
@@ -39,6 +42,7 @@ function expired() {
 }
 setInterval(() => {
   tick();
+  recovery.pulse();
   if (running() && expired()) finish();
 }, 100);
 document.addEventListener('visibilitychange', resetClock);
@@ -101,9 +105,10 @@ function stats() {
   el('stats').textContent = 'Acertos · '+attempts.filter(e => e.score === 1).length+' de '+attempts.length;
 }
 function next() {
-  timer=activeClock(core.clock?.());
-  question = selectExercise(bank, history(), session.sessionId);
-  elapsed = 0;
+  const restored=recovery.restore(core,session);
+  timer=restored.timer;
+  question = bank.find(q=>q.id===restored.exerciseId) ?? selectExercise(bank, history(), session.sessionId);
+  elapsed = timer.elapsed();
   el('eq').textContent = question.text;
   el('answer').textContent = '';
   el('feedback').textContent = '';
@@ -136,6 +141,7 @@ el('free').onclick = () => start(null);
 el('guided').onclick = () => start(contentId);
 el('pause').onclick = () => perform(async () => {
   const pause = session.state === 'ativa';
+  if (pause) await recovery.pause();
   session.state = await (pause ? core.pauseSession : core.resumeSession)(session.sessionId);
   el('pause').textContent = pause ? 'Retomar' : 'Pausar';
   el('exercise').hidden = pause;

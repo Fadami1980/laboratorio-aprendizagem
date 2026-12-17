@@ -5,7 +5,8 @@ export const hiato='port.fon.hiato', ditongo='port.fon.ditongo';
 export const labels={[hiato]:'Hiato',[ditongo]:'Ditongo'};
 // Parâmetros experimentais de prática. Sem inferência de domínio ou fluência.
 // Seleção experimental: dois exemplos novos por rodada de três enquanto
-// houver inéditos. A terceira posição recupera o erro mais antigo.
+// houver inéditos. Depois, alternar pelos menos recentes independentemente
+// do resultado. A terceira posição prioriza o erro mais antigo.
 export const settings=Object.freeze({profileVersion,reviewDays:1,recent:10,retryEvery:3});
 const day=86400000;
 
@@ -91,7 +92,7 @@ export function selectExercise(summary,contentId=null) {
   const candidates=topics.flatMap(t=>t.items);
   const count=topics.reduce((n,t)=>n+t.accumulated.count,0);
   const recover=(count+1)%summary.retryEvery===0;
-  const rank=recover?{retry:0,review:1,new:2,recent:3}:{new:0,review:1,retry:2,recent:3};
+  const rank=recover?{retry:0,review:1,new:2,recent:3}:{new:0,review:1,retry:1,recent:1};
   return candidates.sort((a,b)=>Number(a.item.exerciseId===summary.last)-Number(b.item.exerciseId===summary.last)
     ||rank[a.state]-rank[b.state] || a.at-b.at)[0]?.item;
 }
