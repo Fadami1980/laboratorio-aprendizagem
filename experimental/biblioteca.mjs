@@ -1,7 +1,6 @@
 import { loadCatalog, inventory, coverage, search } from '../sgpa/catalogo.mjs';
 import { workspace } from './conta.mjs';
-import { buildPlan } from '../sgpa/geral.mjs';
-import { recommend, summarizeProgress } from '../sgpa/matematica.mjs';
+import {planFor} from './perfis.mjs';
 
 const el = id => document.getElementById(id);
 const labels = {discipline:'Disciplina',theme:'Tema',subtheme:'Subtema',content:'Conteúdo',state:'Situação'};
@@ -19,23 +18,21 @@ function planner(core,topics,rows) {
   const panel = el('suggestion');
   panel.replaceChildren();
   const active = rows.filter(r=>r.state==='ativo');
-  const {blocks,availability} = core.planning();
-  const settings = availability ?? {mode:'general',immediate:15,weekly:420};
-  const attempts = topics.flatMap(c=>core.byContent(c.contentId));
-  const recommendations = recommend(summarizeProgress(attempts), active);
-  const {tasks} = buildPlan({...settings,now:new Date(),disciplineId:'matematica',
-    recommendations,attempts,blocks,activeIds:active.map(r=>r.gameId)});
+  const {availability}=core.planning();
+  const discipline=topics.find(t=>t.discipline===el('discipline').value)?.disciplineId ?? active[0]?.disciplineId;
+  const {tasks}=planFor(core,topics,rows,discipline);
   for (const task of tasks) {
     const row = active.find(r=>r.gameId===task.gameId);
     const c = topics.find(c=>c.contentId===task.contentId);
     add(panel,'p',c.discipline+' · '+c.content+' · '+Math.ceil(task.duration)+' s. '+task.reason);
-    link(panel,row,'Abrir '+row.title);
+    const linkTask=add(panel,'a','Abrir '+row.title);
+    linkTask.href=row.file+'?conteudo='+encodeURIComponent(task.contentId);
   }
-  if (!tasks.length) add(panel,'p',settings.mode==='free' ? 'Treino livre selecionado.' : 'Sem tarefa viável no plano atual.');
+  if (!tasks.length) add(panel,'p',availability?.mode==='free' ? 'Treino livre selecionado.' : 'Sem tarefa viável no plano atual.');
   const gaps = topics.filter(c=>c.alternative);
   add(panel,'p',gaps.length+' conteúdos sem jogo ativo. Consulte as alternativas no currículo.');
   if (gaps.length) add(panel,'p',gaps[0].content+' · '+gaps[0].alternative);
-  add(panel,'small','Somente Soma tem recomendações especializadas neste laboratório.').style.color='inherit';
+  add(panel,'small','Recomendações experimentais de Matemática e Português. No modo disciplina, escolha a disciplina no filtro.').style.color='inherit';
 }
 
 async function init() {
@@ -52,6 +49,9 @@ async function init() {
       [...new Set([...data.contents.values()].map(c=>c[key]))].sort((a,b)=>a.localeCompare(b,'pt'));
     for (const option of options) select.add(new Option(option,option));
   }
+  const selected=new URLSearchParams(location.search).get('disciplina');
+  const topic=[...data.contents.values()].find(c=>c.disciplineId===selected);
+  if (topic) filters.discipline.value=topic.discipline;
   function draw() {
     const rows = inventory(data,core);
     const topics = coverage(data.contents,rows);
@@ -61,6 +61,7 @@ async function init() {
     el('games').replaceChildren();
     for (const r of hits) {
       const card = add(el('games'),'article');
+      card.dataset.game=r.gameId;
       add(card,'strong',r.state);
       add(card,'h3',r.title);
       add(card,'small',[r.disciplineId, r.gameVersion].filter(Boolean).join(' · '));

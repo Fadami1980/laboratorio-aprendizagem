@@ -28,10 +28,10 @@ async def run():
             pages.append(page)
         a,b = pages
         await b.context.set_offline(True)
-        await b.get_by_role('button',name='Arquivar',exact=True).first.click()
-        await expect(b.locator('#games strong')).to_have_text('arquivado')
-        await a.get_by_role('button',name='Ativar',exact=True).first.click()
-        await expect(a.locator('#games strong')).to_have_text('ativo')
+        await b.locator('[data-game="mat.lab.soma"]').get_by_role('button',name='Arquivar',exact=True).first.click()
+        await expect(b.locator('#games [data-game="mat.lab.soma"] strong')).to_have_text('arquivado')
+        await a.locator('[data-game="mat.lab.soma"]').get_by_role('button',name='Ativar',exact=True).first.click()
+        await expect(a.locator('#games [data-game="mat.lab.soma"] strong')).to_have_text('ativo')
         await synced(a)
         await b.context.set_offline(False)
         await expect(b.locator('#collision')).to_be_visible()
@@ -39,7 +39,7 @@ async def run():
         await expect(b.locator('#collision')).to_be_visible()
         await b.click('#theirs')
         await synced(b)
-        await expect(b.locator('#games strong')).to_have_text('ativo')
+        await expect(b.locator('#games [data-game="mat.lab.soma"] strong')).to_have_text('ativo')
         for page in pages:
             await page.goto(i.base+'soma.html')
             await synced(page)

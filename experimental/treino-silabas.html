@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Divisão silábica · Português</title>
+<script type="application/json" id="learning-meta">
+{"protocolVersion":1,"gameId":"port.fon.divisao_silabica","gameVersion":"1.0.0",
+"title":"Divisão silábica","disciplineId":"portugues","contentIds":["port.fon.hiato","port.fon.ditongo"],
+"keywords":["sílabas","encontros vocálicos","separação"],"mechanic":"segmentacao",
+"evaluationProfile":"port.segmentacao.v1","capabilities":["partial_score","error_tags","timing","free","directed"],"estimatedMinutes":5}
+</script>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:820px;color:#202947;background:#f5f5fa;font:16px/1.5 system-ui}
+header,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+a,header{color:#50459c;font-weight:650}h1{font: bold clamp(30px,6vw,44px) Georgia;margin:24px 0 6px}
+section,article,aside{padding:16px;border:1px solid #dedfeb;border-radius:16px;background:white;margin:12px 0}
+h2,h3,p{margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+button,select,input{font:inherit;padding:10px;border:1px solid #aba8cf;border-radius:10px;background:#fff;color:#43388d;min-height:46px;max-width:100%;margin:3px 0}
+button{font-weight:650;cursor:pointer;touch-action:manipulation}
+.primary,button[aria-pressed=true]{background:#50459c;color:white}button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #db7317;outline-offset:2px}
+#choices{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:20px 0}
+#choices button{min-width:44px}#word{font: bold 2rem Georgia;color:#43388d;text-align:center}
+#feedback,#status{color:#14645b;font-weight:600}small{color:#505873}article{margin:0}
+#practice{text-align:center}#practice .row{text-align:left}
+</style>
+<header><span>SGPA · Português</span><a href="biblioteca.html?disciplina=portugues">Biblioteca</a></header>
+<main>
+<h1>Divisão silábica</h1>
+<div id="status" role="status">Carregando…</div>
+<div id="menu" hidden>
+<section><h2>Encontros vocálicos</h2>
+<p>Pratique a separação das palavras e reconheça hiatos e ditongos.</p>
+<button id="activate" class="primary">Ativar jogo</button>
+<div id="modes" hidden>
+<button class="primary" id="free">Treino livre</button>
+<label>Conteúdo <select id="target"><option value="port.fon.hiato">Hiato</option><option value="port.fon.ditongo">Ditongo</option></select></label>
+<button id="guided">Treino dirigido</button>
+</div></section>
+<section><h2>Administrador Geral</h2><div id="tasks"></div></section>
+<h2>Painel de Português</h2><p id="time"></p><div class="grid" id="metrics"></div>
+<p><small>Perfil experimental v1 · Acertos sem ajuda voltam para revisão após 24 h. Erros, respostas parciais ou com ajuda sugerem retomada. O tempo é descritivo. A classificação mede reconhecimento da regra. Interpretação textual e domínio consolidado não foram avaliados.</small></p>
+</div>
+<section id="practice" hidden>
+<div class="row"><b id="mode"></b><output id="elapsed"></output></div>
+<div id="exercise">
+<h2 id="prompt"></h2><p id="word" aria-live="polite"></p>
+<p id="instruction"></p><div id="choices"></div>
+<div id="actions"><button id="help">Ver dica</button> <button class="primary" id="submit">Conferir</button></div>
+<p id="hint"></p><p id="feedback" role="status"></p>
+<button id="next" class="primary" hidden>Próxima palavra</button>
+</div>
+<hr><button id="pause">Pausar</button> <button id="end">Encerrar</button>
+</section>
+</main>
+<script type="module" src="silabas.mjs"></script>
+</html>

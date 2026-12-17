@@ -246,7 +246,7 @@ async def run(p):
             await expect(page.locator('#metrics')).to_contain_text('Não avaliado')
             await expect(page.locator('#weekly')).to_have_value('420')
         else:
-            await expect(page.locator('#games strong')).to_have_text('inativo')
+            await expect(page.locator('#games [data-game="mat.lab.soma"] strong')).to_have_text('inativo')
         await logout(page)
         await login(page,alias,secret)
         assert (await summary(page))['events']==left['events']

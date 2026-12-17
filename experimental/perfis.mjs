@@ -1,0 +1,14 @@
+import * as math from '../sgpa/matematica.mjs';
+import * as portuguese from '../sgpa/portugues.mjs';
+import {buildPlan} from '../sgpa/geral.mjs';
+
+export function planFor(core,topics,rows,disciplineId,now=new Date()) {
+  const active=rows.filter(r=>r.state==='ativo');
+  const {blocks,availability}=core.planning();
+  const settings=availability ?? {mode:'general',immediate:15,weekly:420};
+  const attempts=topics.flatMap(c=>core.byContent(c.contentId));
+  const recommendations=[math,portuguese].flatMap(profile=>
+    profile.recommend(profile.summarizeProgress(attempts,now),active));
+  return buildPlan({...settings,now,disciplineId,recommendations,attempts,blocks,
+    activeIds:active.map(r=>r.gameId)});
+}

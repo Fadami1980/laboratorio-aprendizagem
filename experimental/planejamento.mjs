@@ -1,12 +1,12 @@
-import { buildPlan } from '../sgpa/geral.mjs';
-import { recommend, summarizeProgress } from '../sgpa/matematica.mjs';
+import { planFor } from './perfis.mjs';
+import { summarizeProgress } from '../sgpa/matematica.mjs';
 
 const el = id => document.getElementById(id);
 const time = seconds => (seconds/60).toLocaleString('pt-BR',{maximumFractionDigits:3})+' min';
 
 export function setupPlanner(core, manifest, perform, launch) {
   function render() {
-    const {blocks,availability} = core.planning();
+    const {availability} = core.planning();
     const settings = availability ?? {immediate:15,weekly:420,mode:'general'};
     el('scope').value = settings.mode;
     el('immediate').value = settings.immediate;
@@ -15,15 +15,15 @@ export function setupPlanner(core, manifest, perform, launch) {
     const active = core.gameStatus(manifest.gameId) === 'ativo';
     const now = new Date();
     const summary = summarizeProgress(attempts,now);
-    const plan = buildPlan({...settings,now,disciplineId:manifest.disciplineId,attempts,blocks,
-      recommendations:recommend(summary,active ? [manifest] : []),
-      activeIds:active ? [manifest.gameId] : []});
+    const rows=core.manifests().map(g=>({...g,state:core.gameStatus(g.gameId)}));
+    const topics=[...new Set(rows.flatMap(g=>g.contentIds))].map(contentId=>({contentId}));
+    const plan=planFor(core,topics,rows,manifest.disciplineId,now);
     el('budget').textContent = 'Plano usado hoje · '+time(plan.planned)+
       ' · Saldo semanal · '+time(plan.weeklyLeft);
-    el('progress').textContent = plan.history.map(h =>
+    el('progress').textContent = plan.history.filter(h=>h.contentId===manifest.contentIds[0]).map(h =>
       'Soma · '+(h.completed ? 'Concluída' : 'Interrompida')+' · '+time(h.done)+' de '+(h.conflictingTargets ? 'metas em conflito · '+h.conflictingTargets.map(time).join(' / ') : time(h.target))
     ).join('\n');
-    const task = plan.tasks[0];
+    const task = plan.tasks.find(t=>t.gameId===manifest.gameId);
     const free = settings.mode === 'free';
     const evidence = summary.accumulated.count ? 'Amostra de '+summary.accumulated.count+' respostas.' : 'Ainda sem avaliação.';
     el('task').textContent = !active ? 'Ative a Soma para praticar.' :

@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {bank,evaluate,settings,selectExercise,summarizeProgress,recommend,hiato,ditongo} from '../sgpa/portugues.mjs';
+import * as math from '../sgpa/matematica.mjs';
+import {createCore} from '../sgpa/nucleo.mjs';
+import {planFor} from '../experimental/perfis.mjs';
+
+const read=file=>JSON.parse(readFileSync(new URL('../experimental/'+file+'.json',import.meta.url)));
+const rows=read('catalogo').games.map(g=>({...g.manifest,state:'ativo'}));
+const topics=read('curriculo').contents;
+const date=new Date('2026-12-14T12:00:00Z');
+const application=bank[0];
+const event=(item,response,extra={})=>({schemaVersion:1,attemptId:crypto.randomUUID(),sessionId:crypto.randomUUID(),
+  gameId:'port.fon.divisao_silabica',gameVersion:'1.0.0',disciplineId:'portugues',occurredAt:date.toISOString(),
+  ...evaluate(item,response).evidence,...extra});
+
+test('Gabarito, cortes possíveis, IDs e identificação conservadora dos erros',()=>{
+  const answers=['sa-í-da','cai-xa','sa-ú-de','noi-te','po-e-ta','pau-sa','ba-ú','lei-te'];
+  assert.equal(new Set(bank.map(i=>i.exerciseId)).size,16);
+  for (const [i,item] of bank.filter(x=>x.bloom==='aplicar').entries()) {
+    assert.equal(item.answer,answers[i]);
+    assert.equal(item.cuts.includes(item.focus),item.contentId===hiato);
+    for(let mask=0;mask<2**(item.word.length-1);mask++) {
+      const cuts=Array.from({length:item.word.length-1},(_,k)=>k+1).filter(k=>mask&(1<<(k-1)));
+      const {result,errorTags}=evaluate(item,cuts).evidence;
+      const answer=[...item.word].map((l,k)=>(cuts.includes(k)?'-':'')+l).join('');
+      assert.equal(result==='correct',answer===answers[i]);
+      assert.equal(errorTags.length>0,cuts.includes(item.focus)!==item.cuts.includes(item.focus));
+    }
+  }
+  assert.deepEqual(event(application,[3]).errorTags,['hiato_nao_separado']);
+  assert.deepEqual(event(application,[2]).errorTags,[]);
+  assert.deepEqual(event(bank[2],[2,3]).errorTags,['ditongo_separado']);
+});
+
+test('P01 · direta, binária, parcial, ajuda e sem avaliação no mesmo núcleo',()=>{
+  const core=createCore();
+  for(const manifest of read('catalogo').games.map(r=>r.manifest)) {
+    core.register(manifest);core.activate(manifest.gameId);
+    const sessionId=core.startSession(manifest.gameId);
+    if(manifest.disciplineId==='matematica') {
+      core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
+        gameVersion:manifest.gameVersion,disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:1',
+        occurredAt:date.toISOString(),score:1,maxScore:1,result:'correct'});
+    } else {
+      core.record(event(application,[3],{sessionId,helpUsed:true}));
+      core.record(event(bank[1],hiato,{sessionId}));
+      core.record(event(application,[],{sessionId,result:'ungraded',score:null,maxScore:null,errorTags:[]}));
+    }
+  }
+  const s=summarizeProgress(core.byContent(hiato),date);
+  assert.equal(core.count(),4);
+  assert.equal(s.activeSeconds,null);
+  assert.deepEqual(s.topics[0].application,{count:1,partial:1,correct:0});
+  assert.equal(s.topics[0].concept.correct,1);
+  assert.equal(s.topics[1].accumulated.count,0);
+  assert.equal(selectExercise(s,ditongo).contentId,ditongo);
+});
+test('P02/P05 · versão e intervalo de Português independentes da Soma e da velocidade',()=>{
+  const now=new Date(+date+86400000);
+  const base=[{disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:2',
+    occurredAt:date.toISOString(),result:'correct',activeSeconds:3}];
+  const events=[...base,event(application,[2,3],{activeSeconds:100})];
+  const before=math.summarizeProgress(base,now);
+  const standard=summarizeProgress(events,now);
+  const variant=summarizeProgress(events,now,{...settings,profileVersion:'port.teste.v2',reviewDays:2});
+  assert.equal(standard.topics[0].due,1);
+  assert.equal(variant.topics[0].due,0);
+  assert.equal(recommend(standard,rows)[0].type,'review');
+  assert.equal(recommend(variant,rows)[0].profileVersion,'port.teste.v2');
+  assert.deepEqual(math.summarizeProgress(events,now),before);
+  assert.deepEqual(math.recommend(math.summarizeProgress(events,now),rows),math.recommend(before,rows));
+  assert.equal(summarizeProgress([event(application,[2,3],{activeSeconds:1})],now).topics[0].due,1);
+  assert.equal(summarizeProgress([event(application,[2,3],{helpUsed:true})],date).topics[0].retry,1);
+});
+test('Geral recebe as duas disciplinas sem ultrapassar o limite',()=>{
+  const core=createCore();
+  const plan=planFor(core,topics,rows,'portugues',date);
+  assert.deepEqual(new Set(plan.tasks.map(t=>t.disciplineId)),new Set(['portugues','matematica']));
+  assert.ok(plan.tasks.reduce((s,t)=>s+t.duration,0)<=900);
+  assert.equal(planFor(core,topics,rows.filter(g=>g.disciplineId==='matematica'),'matematica',date).tasks.length,1);
+});
+
+test('Saldo semanal compartilhado sem atribuir tempo de Português à Soma',()=>{
+  const events=[event(application,[2,3],{activeSeconds:30})];
+  const core={planning:()=>({availability:{mode:'general',weekly:1,immediate:5},blocks:[]}),
+    byContent:id=>events.filter(e=>e.contentId===id)};
+  const plan=planFor(core,topics,rows,'matematica',date);
+  assert.equal(plan.weeklyLeft,30);
+  assert.equal(plan.tasks.length,0);
+  assert.equal(math.summarizeProgress(events,date).activeSeconds,null);
+});
