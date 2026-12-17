@@ -91,3 +91,20 @@ test('Saldo semanal compartilhado sem atribuir tempo de Português à Soma',()=>
   assert.equal(plan.tasks.length,0);
   assert.equal(math.summarizeProgress(events,date).activeSeconds,null);
 });
+
+for(const content of [hiato,ditongo,null]) test('Etapa 29 · variedade e recuperação após erros · '+content,()=>{
+  const history=[], words=[], ids=[];
+  const eligible=bank.filter(i=>!content||i.contentId===content);
+  for(let n=0;n<120;n++){
+    const item=selectExercise(summarizeProgress(history),content);
+    assert.ok(eligible.includes(item));
+    assert.notEqual(item.exerciseId,ids.at(-1));
+    words.push(item.word);
+    ids.push(item.exerciseId);
+    const wrong=item.bloom==='aplicar'?[]:item.contentId===hiato?ditongo:hiato;
+    history.push(event(item,wrong,{occurredAt:new Date(+date+n*1000).toISOString()}));
+  }
+  assert.ok(new Set(words.slice(0,12)).size>=4);
+  assert.equal(ids[2],ids[0]);
+  assert.equal(new Set(ids.slice(-32)).size,eligible.length);
+});

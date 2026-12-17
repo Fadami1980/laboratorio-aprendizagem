@@ -1,23 +1,25 @@
 // Pares [início,fim) em centésimos UTC. O relógio monotônico mede duração.
 // Um ponto de referência é mantido por questão, inclusive durante pausas.
-export function activeClock(sample, localOrigin=performance.timeOrigin) {
+export function activeClock(sample, localOrigin=performance.timeOrigin, saved=null) {
   const origin=sample?.origin ?? localOrigin;
-  const spans=[];
-  let ticks=0;
+  if (saved && !validSpans(saved)) throw Error('Tempo salvo inválido');
+  const spans=saved ? [...saved.spansV1] : [];
+  let ticks=saved ? Math.round(saved.activeSeconds*100) : 0;
   return {
     add(from,to) {
-      const start=Math.round((origin+from)/10), end=Math.round((origin+to)/10);
+      const start=Math.max(spans.at(-1)??0,Math.round((origin+from)/10)), end=Math.round((origin+to)/10);
       if (end<=start) return;
       if (spans.at(-1)===start) spans[spans.length-1]=end;
       else spans.push(start,end);
       ticks+=end-start;
     },
     elapsed:()=>ticks/100,
-    uncertainty:now=>sample && now-sample.at<=60000 ? Math.ceil(sample.rtt/2)+1 : null,
+    uncertainty:now=>sample && now-sample.at<=60000 && saved?.clockErrorMs!==null ?
+      Math.max(saved?.clockErrorMs??0,Math.ceil(sample.rtt/2)+1) : null,
     evidence(now) {
       const clockErrorMs=this.uncertainty(now);
       return {spansV1:[...spans],clockErrorMs,activeSeconds:ticks/100,
-        occurredAt:new Date(origin+now).toISOString()};
+        occurredAt:new Date(saved ? Math.max(origin+now,Date.parse(saved.occurredAt)) : origin+now).toISOString()};
     }
   };
 }

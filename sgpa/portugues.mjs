@@ -4,7 +4,9 @@ export const profileVersion='port.segmentacao.v1';
 export const hiato='port.fon.hiato', ditongo='port.fon.ditongo';
 export const labels={[hiato]:'Hiato',[ditongo]:'Ditongo'};
 // Parâmetros experimentais de prática. Sem inferência de domínio ou fluência.
-export const settings=Object.freeze({profileVersion,reviewDays:1,recent:10});
+// Seleção experimental: dois exemplos novos por rodada de três enquanto
+// houver inéditos. A terceira posição recupera o erro mais antigo.
+export const settings=Object.freeze({profileVersion,reviewDays:1,recent:10,retryEvery:3});
 const day=86400000;
 
 // IDs explícitos e permanentes. O par destacado é o único alvo diagnóstico.
@@ -80,13 +82,16 @@ export function summarizeProgress(history,now=new Date(),config=settings) {
       due:items.filter(i=>i.state==='review').length,retry:items.filter(i=>i.state==='retry').length};
   });
   const timed=attempts.filter(e=>Number.isFinite(e.activeSeconds));
-  return {profileVersion:config.profileVersion,topics,activeSeconds:timed.length?activeTime(timed):null,
+  return {profileVersion:config.profileVersion,retryEvery:config.retryEvery??settings.retryEvery,topics,activeSeconds:timed.length?activeTime(timed):null,
     uncertain:timed.some(e=>e.clockErrorMs==null),last:attempts.at(-1)?.exerciseId};
 }
 
 export function selectExercise(summary,contentId=null) {
-  const candidates=summary.topics.filter(t=>!contentId||t.contentId===contentId).flatMap(t=>t.items);
-  const rank={retry:0,review:1,new:2,recent:3};
+  const topics=summary.topics.filter(t=>!contentId||t.contentId===contentId);
+  const candidates=topics.flatMap(t=>t.items);
+  const count=topics.reduce((n,t)=>n+t.accumulated.count,0);
+  const recover=(count+1)%summary.retryEvery===0;
+  const rank=recover?{retry:0,review:1,new:2,recent:3}:{new:0,review:1,retry:2,recent:3};
   return candidates.sort((a,b)=>Number(a.item.exerciseId===summary.last)-Number(b.item.exerciseId===summary.last)
     ||rank[a.state]-rank[b.state] || a.at-b.at)[0]?.item;
 }

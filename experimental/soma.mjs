@@ -63,7 +63,10 @@ async function perform(task) {
         error.message.startsWith('Retomada') || error.message.startsWith('Aguarde')) {
       busy = false;
       controls();
-      if (error.message.startsWith('Reserva')) {
+      if (session && !core.ownsSession(session.sessionId) && !core.openSession(gameId)) {
+        el('exercise').hidden=false;
+        menu('Sessão transferida para outra aba ou dispositivo.');
+      } else if (error.message.startsWith('Reserva')) {
         el('status').textContent=error.message;
       } else if (error.message.startsWith('Já existe sessão ativa')) {
         el('status').textContent = error.message + '. Pause no outro dispositivo ou atualize a página.';
@@ -200,6 +203,11 @@ perform(async () => {
     if (session && !current && !busy) {
       el('exercise').hidden = false;
       menu('Sessão encerrada ou transferida em outro dispositivo.');
+    } else if (session && current?.state==='pausada' && !busy) {
+      session.state='pausada';
+      el('exercise').hidden=true;
+      el('pause').textContent='Retomar';
+      controls();
     } else if (session) stats();
     else if (current?.state==='pausada' && !busy) {
       show(current);
@@ -208,7 +216,7 @@ perform(async () => {
       el('status').textContent = 'Sessão pausada. Retomada requer conexão.';
       controls();
     } else menu(el('status').textContent);
-  });
+  },gameId);
   const data = await loadCatalog(core);
   const entry = data.valid.find(r => r.manifest.gameId === gameId);
   if (!entry || JSON.stringify(entry.manifest) !== JSON.stringify(manifest) ||

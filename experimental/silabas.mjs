@@ -1,7 +1,7 @@
 import {workspace} from './conta.mjs';
 import {loadCatalog,inventory} from '../sgpa/catalogo.mjs';
 import {activeClock,activeTime} from '../sgpa/tempo.mjs';
-import {summarizeProgress,selectExercise,evaluate,labels} from '../sgpa/portugues.mjs';
+import {bank,summarizeProgress,selectExercise,evaluate,labels} from '../sgpa/portugues.mjs';
 import {planFor} from './perfis.mjs';
 
 const el=id=>document.getElementById(id);
@@ -79,12 +79,27 @@ function tick() {
   if(session && timer) el('elapsed').textContent=(used+timer.elapsed()).toFixed(1)+' s · horário '+
     (timer.uncertainty(now)==null?'incerto':'estimado');
 }
+// O diário guarda a questão em andamento, nunca uma tentativa fictícia.
+// Cada instantâneo substitui a projeção anterior, sem somar o intervalo.
+async function checkpoint() {
+  if (!limit || session?.state!=='ativa' || answered || !timer || !timer.elapsed()) return;
+  await core.checkpoint(session.sessionId,{exerciseId:item.exerciseId,helpUsed:help,
+    timing:timer.evidence(performance.now())});
+}
 const expired=()=>limit!=null && used+timer.elapsed()>=limit-1e-8;
 setInterval(()=>{
   tick();
+  if(!document.hidden) interrupt();
   if(session?.state==='ativa'&&!busy&&expired()&&!answered) run(finish);
 },150);
-document.addEventListener('visibilitychange',()=>{last=performance.now();});
+function interrupt() {
+  if (!busy) checkpoint().catch(error=>status('Tempo não confirmado. '+error.message));
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) interrupt();
+  last=performance.now();
+});
+window.addEventListener('pagehide',interrupt);
 async function run(fn) {
   if (busy) return;
   const previous=document.activeElement;
@@ -105,11 +120,13 @@ function preview() {
   el('word').textContent=[...item.word].map((letter,i)=>(cuts.has(i)?'·':'')+letter).join('');
 }
 function question() {
-  item=selectExercise(summarizeProgress(history()),session.contentId);
+  const draft=limit && core.draft(session.sessionId);
+  item=bank.find(i=>i.exerciseId===draft?.exerciseId) ?? selectExercise(summarizeProgress(history()),session.contentId);
   cuts.clear();
   choice=null;
-  help=answered=false;
-  timer=activeClock(core.clock?.());
+  answered=false;
+  help=draft?.helpUsed??false;
+  timer=activeClock(core.clock?.(),performance.timeOrigin,draft?.timing);
   last=performance.now();
   el('feedback').textContent=el('hint').textContent='';
   el('actions').hidden=false;
@@ -187,6 +204,7 @@ el('submit').onclick=()=>run(async()=>{
 el('next').onclick=()=>run(async()=>{if(expired()) return finish();question();status('');});
 el('pause').onclick=()=>run(async()=>{
   const pause=session.state==='ativa';
+  if(pause) await checkpoint();
   session.state=await (pause?core.pauseSession:core.resumeSession)(session.sessionId);
   el('exercise').hidden=pause;
   el('pause').textContent=pause?'Retomar':'Pausar';
@@ -196,11 +214,14 @@ el('end').onclick=()=>run(finish);
 function redraw() {
   if(!data||busy) return;
   const current=core.openSession(gameId);
-  if(!current) panel();
+  if(!current) {
+    if(session) status('Sessão encerrada ou transferida para outra aba ou dispositivo.');
+    panel();
+  }
   else if(!session||current.sessionId!==session.sessionId||current.state!==session.state) show(current);
 }
 run(async()=>{
-  core=await workspace(redraw);
+  core=await workspace(redraw,gameId);
   data=await loadCatalog(core);
   const entry=data.valid.find(r=>r.manifest.gameId===gameId);
   if (!entry||JSON.stringify(entry.manifest)!==JSON.stringify(manifest)||core.gameStatus(gameId)==='incompatível') {

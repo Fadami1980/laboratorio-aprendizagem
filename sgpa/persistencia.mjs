@@ -1,3 +1,5 @@
+import {validSpans} from './tempo.mjs';
+import {tabSessions} from './abas.mjs';
 import { emulator, resume } from './emulador.mjs';
 import { entities } from './entidades.mjs';
 import { laboratory, recovery, encodeBackup, decodeBackup } from './backup.mjs';
@@ -7,7 +9,7 @@ import { check, validateAttempt } from './validacao.mjs';
 
 const store = 'eventos';
 const arity = new Map([
-  ['entityRevision',4], ['claimSession',2],
+  ['checkpoint',2], ['entityRevision',4], ['claimSession',2],
   ['confirmed',1], ['planRevision',3],
   ['discover',2], ['archive',1],
   ['configurePlan',1], ['startBlock',2], ['finishBlock',2],
@@ -46,13 +48,32 @@ function replay(entries) {
   });
   // A fila é uma projeção do próprio diário: não há segunda escrita local.
   const pending = new Map();
+  const drafts = new Map();
   let dirty = false, revision = null, generation = 0;
   const core = {
     ...local,
     ...entities(local),
+    draft:id=>structuredClone(drafts.get(id)),
+    checkpoint(id,draft) {
+      const block=core.sessionRow(id)?.value;
+      check(block?.blockId===id && block.state==='ativa' && validSpans(draft.timing) &&
+        draft.timing.activeSeconds<=block.duration && typeof draft.exerciseId==='string' &&
+        typeof draft.helpUsed==='boolean','Tempo de bloco inválido');
+      const old=drafts.get(id);
+      if (old) {
+        check(old.exerciseId===draft.exerciseId && old.timing.activeSeconds<=draft.timing.activeSeconds,
+          'Questão alterada durante a recuperação');
+        if (old.timing.activeSeconds===draft.timing.activeSeconds && old.helpUsed===draft.helpUsed)
+          return 'inalterado';
+      }
+      drafts.set(id,draft);
+    },
     record(event) {
       const result = local.record(event);
-      if (result !== 'reenvio') pending.set(event.attemptId,event);
+      if (result !== 'reenvio') {
+        pending.set(event.attemptId,event);
+        drafts.delete(event.sessionId);
+      }
       return result;
     },
     confirmed(events) {
@@ -119,7 +140,7 @@ export async function inspectBackup(text) {
 }
 
 export async function openExperimentalCore({ restoreLab = false, account = null,
-    token = null, localProfile = null } = {}) {
+    token = null, localProfile = null, gameScope, onChange } = {}) {
   check(!localProfile || (!account && !token && !restoreLab),'Perfil local incompatível');
   let registry = null;
   if (account !== null) {
@@ -132,6 +153,9 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
   check(account === null || (typeof account === 'string' && /^[a-zA-Z0-9_-]+$/.test(account)), 'Conta inválida');
   const db = await open(localProfile ? 'sgpa-perfil-local-'+account :
     account ? 'demo-sgpa-integrado-'+account : name);
+  const tabs=tabSessions(db.name);
+  const channel=new BroadcastChannel('sgpa/refresh/'+db.name);
+  if (onChange) channel.onmessage=()=>transact().then(onChange).catch(()=>{});
   // Duas projeções alternadas. Só publicamos a candidata após o commit.
   // Um abort descarta a candidata, sem modificar a visão confirmada.
   let projection, spare, length = 0, spareLength = 0;
@@ -172,6 +196,15 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
         spareLength = length;
         projection = next;
         length = size;
+        if (['pauseSession','finishBlock','endSession'].includes(action)) tabs.release(args[0]);
+        if (action==='entityRevision' && args[0].startsWith('sessions/')) {
+          const id=args[0].slice(9);
+          const row=next.sessionRow(id);
+          if (row?.foreign || row?.value.state==='encerrada') tabs.release(id);
+        }
+        if (['startSession','startBlock','pauseSession','resumeSession','claimSession',
+          'endSession','finishBlock','entityRevision','record'].includes(action) && result!=='inalterado')
+          channel.postMessage('atualizar');
         resolve(result);
       };
       read.onsuccess = () => {
@@ -207,6 +240,10 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
           exclusive(next, action, args);
           if (restoreLab && ['record','resumeSession','startSession','startBlock'].includes(action))
             throw Error('Recuperação isolada sem prática ativa');
+          if (action==='checkpoint') check(tabs.owns(args[0]),'Reserva pertence a outra aba');
+          if (['pauseSession','finishBlock','endSession'].includes(action) &&
+            next.sessionRow(args[0])?.value.state==='ativa')
+            check(tabs.owns(args[0]),'Reserva pertence a outra aba');
           if (registry && action==='record') {
             const row=next.sessionRow(args[0].sessionId);
             check(row?.revision && !row.foreign && !row.dirty && row.value.state==='ativa' &&
@@ -214,6 +251,8 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
           }
           const entry = { version: 1, sequence: size + 1, action, args };
           result = apply(next, entry, entry.sequence);
+          if (action==='record' && result!=='reenvio')
+            check(tabs.owns(args[0].sessionId),'Reserva pertence a outra aba');
           if (result !== 'reenvio' && result !== 'inalterado') {
             log.add({ ...entry, crc: checksum(entry) });
             size++;
@@ -229,14 +268,21 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
 
   try {
     await transact();
+    // Recuperação após recarga ou fechamento. Uma aba observadora não
+    // pausa a proprietária e a biblioteca não toma reservas dos jogos.
+    if (!restoreLab) for (const row of projection.entities()) {
+      const v=row.value;
+      if (v.sessionId && v.state==='ativa' && !row.foreign &&
+          (gameScope===undefined || gameScope===v.gameId)) await tabs.acquire(v.sessionId);
+    }
   } catch (error) {
     db.close();
     throw error;
   }
   async function begin(action,...args) {
-    if (!registry) return transact(action,...args);
-    check(navigator.onLine,'Reserva requer conexão');
-    const id=await transact(action,...args);
+    if (registry) check(navigator.onLine,'Reserva requer conexão');
+    const id=await tabs.reserve(args.at(-1),()=>transact(action,...args));
+    if (!registry) return id;
     const row=projection.sessionRow(id);
     try {
       const result=await registry.writeEntity(row);
@@ -284,12 +330,14 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
       entityRevision: (...args) => transact('entityRevision',...args),
       claimSession: async id => {
         if (registry) check(navigator.onLine,'Retomada requer conexão');
-        return transact('claimSession',id,crypto.randomUUID());
+        return tabs.reserve(id,()=>transact('claimSession',id,crypto.randomUUID()));
       },
       outbox: () => projection.outbox(),
       confirmed: events => transact('confirmed',events),
       planRevision: (...args) => transact('planRevision',...args)
     } : {}),
+    draft:id=>projection.sessionRow(id)?.value.state==='encerrada'?null:projection.draft(id),
+    checkpoint:(id,draft)=>transact('checkpoint',id,draft),
     planning: () => projection.planning(),
     configurePlan: value => transact('configurePlan', value),
     startBlock: task => begin('startBlock', task, crypto.randomUUID()),
@@ -298,9 +346,11 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
     discover: (manifests,invalid=[]) => transact('discover',manifests,invalid),
     archive: id => transact('archive',id),
     gameStatus: id => projection.gameStatus(id),
+    ownsSession:tabs.owns,
     openSession(id) {
       if (restoreLab) return null;
       const current=projection.openSession(id);
+      if (current?.state==='ativa' && !tabs.owns(current.sessionId)) return null;
       if (registry && current?.state==='ativa') {
         const row=projection.sessionRow(current.sessionId);
         if (!row?.revision || row.dirty || row.foreign) return null;
@@ -314,7 +364,7 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
     pauseSession: id => transact('pauseSession', id),
     resumeSession: async id => {
       check(!registry,'Retomada requer reserva confirmada');
-      return transact('resumeSession', id);
+      return tabs.reserve(id,()=>transact('resumeSession', id));
     },
     endSession: id => transact('endSession', id),
     record: event => transact('record', registry ?
@@ -326,6 +376,6 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
         (a.attemptId < b.attemptId ? -1 : a.attemptId === b.attemptId ? 0 : 1)) : events;
     },
     refresh: () => transact(),
-    close: () => db.close()
+    close: () => {channel.close(); db.close();}
   };
 }

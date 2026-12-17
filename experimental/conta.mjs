@@ -81,9 +81,9 @@ el('credentials').onsubmit = async e => {
   } catch { state('erro · verifique a conta fictícia e o emulador'); }
 };
 
-export async function workspace(redraw) {
+export async function workspace(redraw,gameScope=null) {
   const token = sessionStorage.getItem(key);
-  if (!token) return openExperimentalCore();
+  if (!token) return openExperimentalCore({gameScope,onChange:redraw});
   el('access').hidden=true;
   el('connected').hidden=false;
   el('send').onclick=()=>location.reload();
@@ -95,7 +95,14 @@ export async function workspace(redraw) {
     throw Error('Conta não verificada');
   }
   el('identity').textContent='Emulador · '+identity.uid.slice(0,6);
-  core = await openExperimentalCore({account:identity.uid,token});
+  core = await openExperimentalCore({account:identity.uid,token,gameScope,onChange(){
+    if (!initialized) return;
+    if (!running && navigator.onLine && ["pendente","sincronizado"].includes(el("network").textContent)) {
+      const {pending,dirty}=core.outbox();
+      state(pending.length || dirty || core.entities().some(r=>r.dirty) ? "pendente" : "sincronizado");
+    }
+    redraw();
+  }});
   const remote = emulator(identity);
   el('backupActions').hidden=false;
   backupAction('downloadBackup',async()=>{
@@ -193,7 +200,7 @@ export async function workspace(redraw) {
       await send();
     }
     const row=current();
-    if (!row || row.foreign || row.dirty || row.value.state!=='ativa')
+    if (!core.ownsSession(id) || !row || row.foreign || row.dirty || row.value.state!=='ativa')
       throw Error('Retomada não confirmada');
     return 'ativa';
   };
