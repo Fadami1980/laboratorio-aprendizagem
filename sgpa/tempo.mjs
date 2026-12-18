@@ -1,20 +1,27 @@
 // Pares [início,fim) em centésimos UTC. O relógio monotônico mede duração.
 // Um ponto de referência é mantido por questão, inclusive durante pausas.
-export function activeClock(sample, localOrigin=performance.timeOrigin, saved=null) {
-  const origin=sample?.origin ?? localOrigin;
+export function activeClock(sample, localOrigin=performance.timeOrigin, saved=null, restoredAt=0) {
   if (saved && !validSpans(saved)) throw Error('Tempo salvo inválido');
+  // A última confirmação é o limite inferior da projeção, nunca tempo ativo.
+  // Se o UTC recuou, só os deltas monotônicos posteriores serão creditados.
+  const reference=sample?.origin ?? localOrigin;
+  const confirmed=saved ? Date.parse(saved.occurredAt) : -Infinity;
+  const rollback=reference+restoredAt<confirmed;
+  const origin=rollback ? confirmed-restoredAt : reference;
   const spans=saved ? [...saved.spansV1] : [];
   let ticks=saved ? Math.round(saved.activeSeconds*100) : 0;
+  const savedLength=spans.length;
   return {
+    recoveryOrigin:rollback ? origin : null,
     add(from,to) {
       const start=Math.max(spans.at(-1)??0,Math.round((origin+from)/10)), end=Math.round((origin+to)/10);
       if (end<=start) return;
-      if (spans.at(-1)===start) spans[spans.length-1]=end;
+      if (spans.length>savedLength && spans.at(-1)===start) spans[spans.length-1]=end;
       else spans.push(start,end);
       ticks+=end-start;
     },
     elapsed:()=>ticks/100,
-    uncertainty:now=>sample && now-sample.at<=60000 && saved?.clockErrorMs!==null ?
+    uncertainty:now=>!rollback && sample && now-sample.at<=60000 && saved?.clockErrorMs!==null ?
       Math.max(saved?.clockErrorMs??0,Math.ceil(sample.rtt/2)+1) : null,
     evidence(now) {
       const clockErrorMs=this.uncertainty(now);
@@ -91,10 +98,21 @@ export function residualEvent(block) {
 // Adaptador para questões de blocos planejados. O jogo identifica a questão
 // e mede atividade. O núcleo mantém um único rascunho até registrar a resposta.
 export function questionRecovery(context, report) {
+  // Manter a mesma projeção nas questões seguintes da sessão recuperada.
+  let sessionId, projected;
   function restore(core,session) {
+    if (sessionId!==session.sessionId) {
+      sessionId=session.sessionId;
+      projected=null;
+    }
     const draft=core.draft(session.sessionId);
-    return {exerciseId:draft?.exerciseId,helpUsed:draft?.helpUsed??false,
-      timer:activeClock(core.clock?.(),performance.timeOrigin,draft?.timing)};
+    const sample=core.clock?.();
+    const reference=sample?.origin ?? performance.timeOrigin;
+    const uncertain=projected!=null && reference<projected;
+    const timer=activeClock(uncertain ? null : sample,uncertain ? projected : reference,
+      draft?.timing,performance.now());
+    projected=timer.recoveryOrigin ?? (uncertain ? projected : null);
+    return {exerciseId:draft?.exerciseId,helpUsed:draft?.helpUsed??false,timer};
   }
   async function save(pausing=false) {
     const {core,session,planned,busy,answered,timer,exerciseId,helpUsed=false}=context();

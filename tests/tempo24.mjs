@@ -47,3 +47,26 @@ test('G03 · a questão interrompida não duplica segundos de outro bloco',()=>{
   assert.equal(plan.used,45);
   assert.equal(plan.planned,15);
 });
+
+for (const shift of [-50000, -2000, 50000]) test('M02/G03 · recuperação com desvio de '+shift+' ms',()=>{
+  const saved=sample('original',[[0,4200]]);
+  const copy=structuredClone(saved);
+  const reference=origin+4200+shift;
+  const clock=activeClock({origin:reference,rtt:10,at:0},reference,saved);
+  clock.add(0,3000);
+  assert.equal(clock.elapsed(),7.2);
+  clock.add(0,3000);
+  clock.add(18000,19000);
+  const event={attemptId:'novo',...clock.evidence(19000)};
+  assert.equal(event.activeSeconds,8.2);
+  assert.deepEqual(saved,copy);
+  assert.deepEqual(event.spansV1.slice(0,2),saved.spansV1);
+  assert.equal(event.spansV1[4]-event.spansV1[3],1500);
+  assert.ok(validSpans(event));
+  assert.equal(event.clockErrorMs,shift<0?null:6);
+  assert.equal(activeTime([event,event]),8.2);
+  const again=activeClock(null,origin-90000,event);
+  again.add(0,3000);
+  assert.equal(again.elapsed(),11.2);
+  assert.ok(validSpans(again.evidence(3000)));
+});
