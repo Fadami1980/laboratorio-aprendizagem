@@ -81,8 +81,12 @@ el('credentials').onsubmit = async e => {
   } catch { state('erro · verifique a conta fictícia e o emulador'); }
 };
 
-export async function workspace(redraw,gameScope=null) {
+export async function workspace(redraw,gameScope=null,localOnly=false) {
   const token = sessionStorage.getItem(key);
+  if (localOnly) {
+    el('access').hidden=true;
+    if (token) throw Error('Jogo apenas local. Saia da conta na biblioteca para praticar.');
+  }
   if (!token) return openExperimentalCore({gameScope,onChange:redraw});
   el('access').hidden=true;
   el('connected').hidden=false;

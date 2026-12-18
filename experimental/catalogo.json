@@ -27,6 +27,40 @@
       }
     },
     {
+      "file": "treino-proposicoes.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "rl.lab.proposicoes",
+        "gameVersion": "1.0.0",
+        "title": "Construção de Proposições",
+        "disciplineId": "raciocinio_logico",
+        "contentIds": [
+          "rl.proposicao",
+          "rl.valor",
+          "rl.composta"
+        ],
+        "keywords": [
+          "lógica",
+          "proposições",
+          "conjunção",
+          "disjunção",
+          "negação",
+          "condicional",
+          "bicondicional"
+        ],
+        "mechanic": "construcao",
+        "evaluationProfile": "rl.proposicoes.v1",
+        "capabilities": [
+          "partial_score",
+          "error_tags",
+          "timing",
+          "free",
+          "directed"
+        ],
+        "estimatedMinutes": 5
+      }
+    },
+    {
       "file": "treino-silabas.html",
       "manifest": {
         "protocolVersion": 1,

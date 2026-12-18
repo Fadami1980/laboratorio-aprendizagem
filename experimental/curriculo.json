@@ -4,6 +4,9 @@
     {"disciplineId":"matematica","discipline":"Matemática","theme":"Aritmética","subtheme":"Operações fundamentais","contentId":"mat.soma","content":"Soma","skills":["Calcular adições mentalmente"]},
     {"disciplineId":"matematica","discipline":"Matemática","theme":"Aritmética","subtheme":"Operações fundamentais","contentId":"mat.subtracao","content":"Subtração","skills":["Calcular diferenças"]},
     {"disciplineId":"portugues","discipline":"Língua Portuguesa","theme":"Fonologia","subtheme":"Encontros vocálicos","contentId":"port.fon.hiato","content":"Hiato","skills":["Aplicar divisão silábica","Reconhecer hiato"]},
-    {"disciplineId":"portugues","discipline":"Língua Portuguesa","theme":"Fonologia","subtheme":"Encontros vocálicos","contentId":"port.fon.ditongo","content":"Ditongo","skills":["Aplicar divisão silábica","Reconhecer ditongo"]}
+    {"disciplineId":"portugues","discipline":"Língua Portuguesa","theme":"Fonologia","subtheme":"Encontros vocálicos","contentId":"port.fon.ditongo","content":"Ditongo","skills":["Aplicar divisão silábica","Reconhecer ditongo"]},
+    {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.proposicao","content":"Reconhecimento","skills":["Distinguir proposições de outros enunciados"]},
+    {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.valor","content":"Valores lógicos","skills":["Determinar valores de verdade"]},
+    {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.composta","content":"Construção e operadores","skills":["Formalizar e avaliar proposições compostas"]}
   ]
 }

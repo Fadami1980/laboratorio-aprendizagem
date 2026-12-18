@@ -32,7 +32,7 @@ function planner(core,topics,rows) {
   const gaps = topics.filter(c=>c.alternative);
   add(panel,'p',gaps.length+' conteúdos sem jogo ativo. Consulte as alternativas no currículo.');
   if (gaps.length) add(panel,'p',gaps[0].content+' · '+gaps[0].alternative);
-  add(panel,'small','Recomendações experimentais de Matemática e Português. No modo disciplina, escolha a disciplina no filtro.').style.color='inherit';
+  add(panel,'small','Recomendações experimentais de Matemática, Português e Raciocínio Lógico. No modo disciplina, escolha a disciplina no filtro.').style.color='inherit';
 }
 
 async function init() {

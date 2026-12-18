@@ -43,14 +43,22 @@ test('P01 · direta, binária, parcial, ajuda e sem avaliação no mesmo núcleo
       core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
         gameVersion:manifest.gameVersion,disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:1',
         occurredAt:date.toISOString(),score:1,maxScore:1,result:'correct'});
-    } else {
+    } else if(manifest.disciplineId==='portugues') {
       core.record(event(application,[3],{sessionId,helpUsed:true}));
       core.record(event(bank[1],hiato,{sessionId}));
       core.record(event(application,[],{sessionId,result:'ungraded',score:null,maxScore:null,errorTags:[]}));
+    } else {
+      assert.equal(manifest.disciplineId,'raciocinio_logico');
+      core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
+        gameVersion:manifest.gameVersion,disciplineId:manifest.disciplineId,contentId:'rl.proposicao',
+        exerciseId:'rl.par',occurredAt:date.toISOString(),score:1,maxScore:1,result:'correct'});
     }
   }
   const s=summarizeProgress(core.byContent(hiato),date);
-  assert.equal(core.count(),4);
+  assert.equal(core.byContent('rl.proposicao').length,1);
+  assert.equal(core.byContent(hiato).length,3);
+  assert.equal(core.byContent('mat.soma').length,1);
+  assert.equal(core.count(),5);
   assert.equal(s.activeSeconds,null);
   assert.deepEqual(s.topics[0].application,{count:1,partial:1,correct:0});
   assert.equal(s.topics[0].concept.correct,1);
