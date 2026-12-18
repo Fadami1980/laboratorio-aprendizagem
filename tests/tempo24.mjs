@@ -70,3 +70,23 @@ for (const shift of [-50000, -2000, 50000]) test('M02/G03 · recuperação com d
   assert.equal(again.elapsed(),11.2);
   assert.ok(validSpans(again.evidence(3000)));
 });
+
+for(const shift of [-60000,-3200,60000]) for(const draft of [false,true]) {
+  test('Etapa 35 · projeção '+shift+' ms · rascunho '+draft,()=>{
+    const previous=sample('a',[[0,4200]]);
+    const original=structuredClone(previous);
+    const reference=origin+4200+shift;
+    const clock=activeClock({origin:reference,at:0,rtt:10},reference,
+      draft?previous:null,0,origin+4200);
+    clock.add(0,1000);
+    clock.add(16000,18000);
+    const current={attemptId:'b',...clock.evidence(18000)};
+    assert.ok(validSpans(current));
+    assert.equal(current.clockErrorMs,shift<0?null:6);
+    assert.equal(current.activeSeconds,draft?7.2:3);
+    const rows=draft?[current]:[previous,current];
+    // 4,2 + 1 + 2. A cópia simultânea de outro aparelho não acrescenta tempo.
+    assert.equal(activeTime([...rows,{...current,attemptId:'c'}]),7.2);
+    assert.deepEqual(previous,original);
+  });
+}

@@ -194,6 +194,7 @@ el('pause').onclick=()=>run(async()=>{
   const pause=session.state==='ativa';
   if(pause) await recovery.pause();
   session.state=await (pause?core.pauseSession:core.resumeSession)(session.sessionId);
+  if (!pause) timer=recovery.resume();
   el('exercise').hidden=pause;
   el('pause').textContent=pause?'Retomar':'Pausar';
   status(pause?'Sessão pausada.':'Sessão retomada.');

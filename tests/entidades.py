@@ -94,6 +94,8 @@ async def run():
         await expect(a.locator('#progress')).to_contain_text('Interrompida')
         for selector in ['#budget','#progress']:
             assert await a.inner_text(selector)==await b.inner_text(selector)
+        for page in (a,b):
+            await i.check_transfer(page)
         # Dois perfis tentam assumir a mesma sessão já pausada.
         await a.click('#free')
         await expect(a.locator('#play')).to_be_visible()

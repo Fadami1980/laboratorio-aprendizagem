@@ -45,6 +45,30 @@ async def answer_and_end(page,correct=True):
     await expect(page.locator('#play')).to_be_hidden()
 
 
+async def check_transfer(page):
+    """Reabrir o diário do perfil de teste sem assumir sessão ou alterar eventos."""
+    events, boundary = await page.evaluate("""async()=>{
+      const {resume}=await import('/sgpa/emulador.mjs');
+      const {openExperimentalCore}=await import('/sgpa/persistencia.mjs');
+      const token=sessionStorage.getItem('demo-sgpa-tab');
+      const {uid}=await resume(token);
+      const core=await openExperimentalCore({account:uid,token,gameScope:null});
+      const ids=JSON.parse(document.querySelector('#learning-meta').textContent).contentIds;
+      const rows=ids.flatMap(id=>core.byContent(id));
+      for(const b of core.planning().blocks)
+        if(b.residualV1) rows.push(JSON.parse(b.residualV1));
+      const boundary=core.confirmedUntil();
+      core.close();
+      return [rows,boundary];
+    }""")
+    spans = sorted((start,end) for e in events
+                   for start,end in zip(e['spansV1'][::2],e['spansV1'][1::2]))
+    assert len([e for e in events if 'attemptId' in e]) == 2
+    assert boundary == spans[-1][1]*10
+    assert all(a[1]<=b[0] for a,b in zip(spans,spans[1:]))
+    assert sum(end-start for start,end in spans)==sum(round(e['activeSeconds']*100) for e in events)
+
+
 async def summary(page):
     return await page.evaluate("""async()=>{
       const {resume}=await import('/sgpa/emulador.mjs');

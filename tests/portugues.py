@@ -113,6 +113,8 @@ async def sync():
         await lab.send(a)
         await lab.expect(a.locator('#metrics')).to_contain_text('Acumulada · 1/2')
         assert await a.inner_text('#metrics')==await b.inner_text('#metrics')
+        for page in (a,b):
+            await lab.check_transfer(page)
         await browser.close()
         print('Português · reserva, fila offline, transferência e convergência OK')
 

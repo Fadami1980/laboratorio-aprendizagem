@@ -1,4 +1,4 @@
-import {validSpans} from './tempo.mjs';
+import {validSpans,residualEvent} from './tempo.mjs';
 import {tabSessions} from './abas.mjs';
 import { emulator, resume } from './emulador.mjs';
 import { entities } from './entidades.mjs';
@@ -49,10 +49,31 @@ function replay(entries) {
   // A fila é uma projeção do próprio diário: não há segunda escrita local.
   const pending = new Map();
   const drafts = new Map();
+  // Índice derivado por perfil, reconstruído no replay. A projeção candidata
+  // só se torna visível após o commit da transação que aceitou a evidência.
+  let confirmedUntil=-Infinity;
+  function observe(event) {
+    const end=event?.spansV1?.at(-1);
+    if (Number.isSafeInteger(end)) confirmedUntil=Math.max(confirmedUntil,end*10);
+  }
+  const sync=entities(local);
   let dirty = false, revision = null, generation = 0;
   const core = {
     ...local,
-    ...entities(local),
+    ...sync,
+    confirmedUntil:()=>confirmedUntil,
+    finishBlock(id,timing) {
+      sync.finishBlock(id,timing);
+      observe(timing);
+    },
+    entityRevision(key,generation,remote,mode) {
+      const result=sync.entityRevision(key,generation,remote,mode);
+      if (result!=='inalterado' && key.startsWith('sessions/')) {
+        const value=sync.sessionRow(key.slice(9))?.value;
+        if (value?.state==='encerrada' && value.blockId) observe(residualEvent(value));
+      }
+      return result;
+    },
     draft:id=>structuredClone(drafts.get(id)),
     checkpoint(id,draft) {
       const block=core.sessionRow(id)?.value;
@@ -71,6 +92,7 @@ function replay(entries) {
     record(event) {
       const result = local.record(event);
       if (result !== 'reenvio') {
+        observe(event);
         pending.set(event.attemptId,event);
         drafts.delete(event.sessionId);
       }
@@ -82,6 +104,7 @@ function replay(entries) {
         // Evidência remota não cria sessões nem ativa provedores neste aparelho.
         validateAttempt(event,{...event,contentIds:[event.contentId]});
         const added = accept(event) !== 'reenvio';
+        if (added) observe(event);
         if (pending.delete(event.attemptId) || added) changed = true;
       }
       return changed ? 'atualizado' : 'inalterado';
@@ -336,6 +359,7 @@ export async function openExperimentalCore({ restoreLab = false, account = null,
       confirmed: events => transact('confirmed',events),
       planRevision: (...args) => transact('planRevision',...args)
     } : {}),
+    confirmedUntil:()=>projection.confirmedUntil(),
     draft:id=>projection.sessionRow(id)?.value.state==='encerrada'?null:projection.draft(id),
     checkpoint:(id,draft)=>transact('checkpoint',id,draft),
     planning: () => projection.planning(),

@@ -1,11 +1,11 @@
 // Pares [início,fim) em centésimos UTC. O relógio monotônico mede duração.
 // Um ponto de referência é mantido por questão, inclusive durante pausas.
-export function activeClock(sample, localOrigin=performance.timeOrigin, saved=null, restoredAt=0) {
+export function activeClock(sample, localOrigin=performance.timeOrigin, saved=null, restoredAt=0, confirmedUntil=-Infinity) {
   if (saved && !validSpans(saved)) throw Error('Tempo salvo inválido');
   // A última confirmação é o limite inferior da projeção, nunca tempo ativo.
   // Se o UTC recuou, só os deltas monotônicos posteriores serão creditados.
   const reference=sample?.origin ?? localOrigin;
-  const confirmed=saved ? Date.parse(saved.occurredAt) : -Infinity;
+  const confirmed=Math.max(confirmedUntil,saved ? Date.parse(saved.occurredAt) : -Infinity);
   const rollback=reference+restoredAt<confirmed;
   const origin=rollback ? confirmed-restoredAt : reference;
   const spans=saved ? [...saved.spansV1] : [];
@@ -98,21 +98,28 @@ export function residualEvent(block) {
 // Adaptador para questões de blocos planejados. O jogo identifica a questão
 // e mede atividade. O núcleo mantém um único rascunho até registrar a resposta.
 export function questionRecovery(context, report) {
-  // Manter a mesma projeção nas questões seguintes da sessão recuperada.
-  let sessionId, projected;
-  function restore(core,session) {
-    if (sessionId!==session.sessionId) {
-      sessionId=session.sessionId;
-      projected=null;
-    }
-    const draft=core.draft(session.sessionId);
+  // A fronteira vem do diário, não do tempo de vida da página ou do jogo.
+  // Só projetar trechos futuros. Nunca deslocar uma evidência já medida.
+  let projected=null;
+  function clock(core,saved) {
     const sample=core.clock?.();
     const reference=sample?.origin ?? performance.timeOrigin;
     const uncertain=projected!=null && reference<projected;
     const timer=activeClock(uncertain ? null : sample,uncertain ? projected : reference,
-      draft?.timing,performance.now());
+      saved,performance.now(),core.confirmedUntil?.());
     projected=timer.recoveryOrigin ?? (uncertain ? projected : null);
-    return {exerciseId:draft?.exerciseId,helpUsed:draft?.helpUsed??false,timer};
+    return timer;
+  }
+  function restore(core,session) {
+    const draft=core.draft(session.sessionId);
+    return {exerciseId:draft?.exerciseId,helpUsed:draft?.helpUsed??false,
+      timer:clock(core,draft?.timing)};
+  }
+  function resume() {
+    const {core,timer}=context();
+    const timing=timer.evidence(performance.now());
+    if (!(core.confirmedUntil?.()>Date.parse(timing.occurredAt))) return timer;
+    return clock(core,timing);
   }
   async function save(pausing=false) {
     const {core,session,planned,busy,answered,timer,exerciseId,helpUsed=false}=context();
@@ -122,5 +129,5 @@ export function questionRecovery(context, report) {
   const flush=()=>save().catch(error=>report('Tempo não confirmado. '+error.message));
   document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
   window.addEventListener('pagehide',flush);
-  return {restore,pause:()=>save(true),pulse:()=>{if(!document.hidden) flush();}};
+  return {restore,resume,pause:()=>save(true),pulse:()=>{if(!document.hidden) flush();}};
 }
