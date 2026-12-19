@@ -78,6 +78,9 @@ for(const target of [null,...manifest.contentIds]) test('Variedade e erro persis
   assert.ok(tail.filter(e=>e.exerciseId===eligible[0].exerciseId).length>=25);
 });
 test('P05 · quatro perfis independentes no plano e ativação deliberada',()=>{
+  // Conservar o cenário e orçamento originais de quatro disciplinas.
+  const originalGames=games.filter(g=>g.disciplineId!=='direito_administrativo');
+  assert.equal(originalGames.length,4);
   const history=[event(bank[0])], date=new Date(base);
   for(const profile of [math,language])
     assert.deepEqual(profile.summarizeProgress(history,date),profile.summarizeProgress([],date));
@@ -85,8 +88,8 @@ test('P05 · quatro perfis independentes no plano e ativação deliberada',()=>{
   const core={planning:()=>({availability:{mode:'general',weekly:120,immediate:60},blocks:[]}),
     byContent:id=>history.filter(e=>e.contentId===id)};
   const plan=rows=>planFor(core,read('curriculo').contents,rows,null,date).tasks;
-  const before=plan(games.filter(g=>g!==manifest));
-  assert.deepEqual(plan(games.map(g=>g===manifest?{...g,state:'inativo'}:g)),before);
-  assert.deepEqual(new Set(plan(games).map(t=>t.disciplineId)),new Set(['matematica','portugues','raciocinio_logico','direito_constitucional']));
-  assert.deepEqual(plan(games).filter(t=>t.disciplineId!==logic.disciplineId),before);
+  const before=plan(originalGames.filter(g=>g!==manifest));
+  assert.deepEqual(plan(originalGames.map(g=>g===manifest?{...g,state:'inativo'}:g)),before);
+  assert.deepEqual(new Set(plan(originalGames).map(t=>t.disciplineId)),new Set(['matematica','portugues','raciocinio_logico','direito_constitucional']));
+  assert.deepEqual(plan(originalGames).filter(t=>t.disciplineId!==logic.disciplineId),before);
 });

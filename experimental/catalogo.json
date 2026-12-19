@@ -27,6 +27,42 @@
       }
     },
     {
+      "file": "treino-administrativo.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "da.lab.atos",
+        "gameVersion": "1.0.0",
+        "title": "Classificação de atos administrativos",
+        "disciplineId": "direito_administrativo",
+        "contentIds": [
+          "da.margem",
+          "da.alcance",
+          "da.formacao",
+          "da.combinacao"
+        ],
+        "keywords": [
+          "atos administrativos",
+          "vinculado",
+          "discricionário",
+          "geral",
+          "individual",
+          "simples",
+          "complexo",
+          "composto"
+        ],
+        "mechanic": "classificacao",
+        "evaluationProfile": "da.atos.v1",
+        "capabilities": [
+          "timing",
+          "free",
+          "directed",
+          "partial_score",
+          "error_tags"
+        ],
+        "estimatedMinutes": 5
+      }
+    },
+    {
       "file": "treino-constitucional.html",
       "manifest": {
         "protocolVersion": 1,
