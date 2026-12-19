@@ -1,3 +1,4 @@
+import {profile as maps} from '../sgpa/mapas.mjs';
 import {gameId as localComputing} from '../sgpa/informatica.mjs';
 import {gameId as localActs} from '../sgpa/administrativo.mjs';
 import { loadCatalog, inventory, coverage, search } from '../sgpa/catalogo.mjs';
@@ -55,7 +56,7 @@ async function init() {
   const topic=[...data.contents.values()].find(c=>c.disciplineId===selected);
   if (topic) filters.discipline.value=topic.discipline;
   function draw() {
-    const rows = inventory(data,core).filter(r=>!('outbox' in core)||(r.gameId!==localActs&&r.gameId!==localComputing));
+    const rows = inventory(data,core).filter(r=>!('outbox' in core)||(r.gameId!==localActs&&r.gameId!==localComputing&&r.gameId!==maps.gameId));
     const topics = coverage(data.contents,rows);
     const f = Object.fromEntries(Object.entries(filters).map(([key,input])=>[key,input.value]));
     const hits = search(rows,f);

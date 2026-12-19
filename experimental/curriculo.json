@@ -19,6 +19,9 @@
     {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.pilares","content":"Propriedades da informação","skills":["Distinguir confidencialidade, integridade e disponibilidade"]},
     {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.acesso","content":"Identidade e acesso","skills":["Separar autenticação, autorização e fatores"]},
     {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.ameacas","content":"Ameaças e manipulação","skills":["Distinguir ameaças e técnicas de manipulação"]},
-    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.protecao","content":"Medidas de proteção","skills":["Associar controles a finalidades"]}
+    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.protecao","content":"Medidas de proteção","skills":["Associar controles a finalidades"]},
+    {"disciplineId":"cartografia","discipline":"Cartografia","theme":"Leitura de mapas","subtheme":"Orientação e pontos cardeais","contentId":"cartografia.orientacao","content":"Orientação e pontos cardeais","skills":["Localizar pontos relativos"]},
+    {"disciplineId":"cartografia","discipline":"Cartografia","theme":"Leitura de mapas","subtheme":"Escalas cartográficas","contentId":"cartografia.escala","content":"Escalas cartográficas","skills":["Converter distâncias"]},
+    {"disciplineId":"cartografia","discipline":"Cartografia","theme":"Leitura de mapas","subtheme":"Legendas e leitura espacial","contentId":"cartografia.legenda","content":"Legendas e leitura espacial","skills":["Interpretar símbolos em um mapa"]}
   ]
 }

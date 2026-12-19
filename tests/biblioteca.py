@@ -21,7 +21,7 @@ def run(p, mobile):
         find = page.locator
         expect(find('#activate')).to_be_visible()
         page.goto(base+'biblioteca.html')
-        expect(find('#count')).to_have_text('Jogos encontrados · 6')
+        expect(find('#count')).to_have_text('Jogos encontrados · 7')
         expect(find('#tree')).to_contain_text('Sem jogo disponível')
         expect(find('#games [data-game="mat.lab.soma"] strong')).to_have_text('inativo')
         page.click('#games [data-game="mat.lab.soma"] button')

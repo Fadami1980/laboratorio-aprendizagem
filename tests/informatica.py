@@ -9,7 +9,7 @@ game = base+'treino-informatica.html'
 assets[game+"?conteudo=info.acesso"]=assets[game]
 
 
-def run(p, mobile):
+def run(p, mobile, after_six=None):
     with tempfile.TemporaryDirectory() as profile:
         page=launch(p,profile,mobile)
         page.set_default_timeout(10000)
@@ -146,6 +146,8 @@ def run(p, mobile):
             page.goto(base+filename)
             expect(find('#menu')).to_be_visible()
             assert events()==saved
+        if after_six:
+            after_six(page,choose,events,finish)
         page.context.close()
         print('Informática e seis disciplinas OK', 'toque' if mobile else 'teclado')
 

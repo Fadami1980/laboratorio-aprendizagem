@@ -59,6 +59,10 @@ test('P01 · direta, binária, parcial, ajuda e sem avaliação no mesmo núcleo
       core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
         gameVersion:manifest.gameVersion,disciplineId:manifest.disciplineId,contentId:'da.combinacao',
         exerciseId:'da.d1.auxilio',occurredAt:date.toISOString(),score:1,maxScore:2,result:'partial'});
+    } else if(manifest.disciplineId==='cartografia') {
+      core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
+        gameVersion:manifest.gameVersion,disciplineId:'cartografia',contentId:'cartografia.orientacao',
+        exerciseId:'cart.v1.norte',occurredAt:date.toISOString(),score:1,maxScore:2,result:'partial'});
     } else {
       assert.equal(manifest.disciplineId,'informatica');
       core.record({schemaVersion:1,sessionId,attemptId:crypto.randomUUID(),gameId:manifest.gameId,
@@ -73,7 +77,8 @@ test('P01 · direta, binária, parcial, ajuda e sem avaliação no mesmo núcleo
   assert.equal(core.byContent('dc.fundamentos').length,1);
   assert.equal(core.byContent('da.combinacao').length,1);
   assert.equal(core.byContent('info.pilares').length,1);
-  assert.equal(core.count(),8);
+  assert.equal(core.byContent('cartografia.orientacao').length,1);
+  assert.equal(core.count(),9);
   assert.equal(s.activeSeconds,null);
   assert.deepEqual(s.topics[0].application,{count:1,partial:1,correct:0});
   assert.equal(s.topics[0].concept.correct,1);

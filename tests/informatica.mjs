@@ -11,7 +11,7 @@ import {planFor} from '../experimental/perfis.mjs';
 
 const read=name=>JSON.parse(readFileSync(new URL('../experimental/'+name+'.json',import.meta.url)));
 import * as info from '../sgpa/informatica.mjs';
-const games=read('catalogo').games.map(g=>({...g.manifest,state:'ativo'}));
+const games=read('catalogo').games.filter(g=>g.manifest.disciplineId!=='cartografia').map(g=>({...g.manifest,state:'ativo'}));
 const manifest=games.find(g=>g.gameId===info.gameId);
 const now=Date.UTC(2026,0,1,12),day=86400000;
 const {bank,evaluate,summarizeProgress,selectExercise,recommend}=info;

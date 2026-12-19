@@ -79,7 +79,7 @@ for(const target of [null,...manifest.contentIds]) test('Variedade e erro persis
 });
 test('P05 · quatro perfis independentes no plano e ativação deliberada',()=>{
   // Conservar o cenário e orçamento originais de quatro disciplinas.
-  const originalGames=games.filter(g=>!['direito_administrativo','informatica'].includes(g.disciplineId));
+  const originalGames=games.filter(g=>!['direito_administrativo','informatica','cartografia'].includes(g.disciplineId));
   assert.equal(originalGames.length,4);
   const history=[event(bank[0])], date=new Date(base);
   for(const profile of [math,language])

@@ -1,3 +1,4 @@
+import {profile as maps} from '../sgpa/mapas.mjs';
 import * as computing from '../sgpa/informatica.mjs';
 import * as administrative from '../sgpa/administrativo.mjs';
 import * as constitutional from '../sgpa/constitucional.mjs';
@@ -13,7 +14,7 @@ export function planFor(core,topics,rows,disciplineId,now=new Date()) {
   const attempts=topics.flatMap(c=>core.byContent(c.contentId));
   // Registro exclusivo do laboratório anônimo. Perfis de conta expõem a fila.
   const profiles=[math,portuguese,logic];
-  if (!('outbox' in core)) profiles.push(constitutional,administrative,computing);
+  if (!('outbox' in core)) profiles.push(constitutional,administrative,computing,maps);
   const recommendations=profiles.flatMap(profile=>
     profile.recommend(profile.summarizeProgress(attempts,now),active));
   return buildPlan({...settings,now,disciplineId,recommendations,attempts,blocks,

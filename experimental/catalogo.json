@@ -138,6 +138,39 @@
       }
     },
     {
+      "file": "treino-mapas.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "cart.lab.elementos",
+        "gameVersion": "1.0.0",
+        "title": "Identificação de Elementos Cartográficos",
+        "disciplineId": "cartografia",
+        "contentIds": [
+          "cartografia.orientacao",
+          "cartografia.escala",
+          "cartografia.legenda"
+        ],
+        "keywords": [
+          "mapas",
+          "pontos cardeais",
+          "escala gráfica",
+          "escala numérica",
+          "legenda",
+          "símbolos",
+          "orientação"
+        ],
+        "mechanic": "identificacao",
+        "evaluationProfile": "generico.v1",
+        "capabilities": [
+          "timing",
+          "free",
+          "directed",
+          "partial_score"
+        ],
+        "estimatedMinutes": 5
+      }
+    },
+    {
       "file": "treino-proposicoes.html",
       "manifest": {
         "protocolVersion": 1,

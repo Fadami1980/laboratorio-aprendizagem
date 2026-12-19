@@ -110,7 +110,7 @@ for(const target of [null,...manifest.contentIds]) test('Variedade e retomada ·
 });
 test('Plano local, desativação e conta sem indicação jurídica',()=>{
   // Conservar o cenário e orçamento originais de quatro disciplinas.
-  const originalGames=games.filter(g=>!['direito_administrativo','informatica'].includes(g.disciplineId));
+  const originalGames=games.filter(g=>!['direito_administrativo','informatica','cartografia'].includes(g.disciplineId));
   assert.equal(originalGames.length,4);
   const local={planning:()=>({blocks:[],availability:{mode:'general',weekly:120,immediate:60}}),byContent:()=>[]};
   const plan=(core,rows)=>planFor(core,read('curriculo').contents,rows,null,new Date(now)).tasks;
