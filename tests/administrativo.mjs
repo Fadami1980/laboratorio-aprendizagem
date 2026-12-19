@@ -10,7 +10,8 @@ import {validateAttempt} from '../sgpa/validacao.mjs';
 import {planFor} from '../experimental/perfis.mjs';
 
 const read=name=>JSON.parse(readFileSync(new URL('../experimental/'+name+'.json',import.meta.url)));
-const games=read('catalogo').games.map(g=>({...g.manifest,state:'ativo'}));
+// Preservar o cenário anterior de cinco disciplinas.
+const games=read('catalogo').games.filter(g=>g.manifest.disciplineId!=='informatica').map(g=>({...g.manifest,state:'ativo'}));
 const manifest=games.find(g=>g.gameId===da.gameId);
 const now=Date.UTC(2026,0,1,12),day=86400000;
 const {bank,evaluate,summarizeProgress,selectExercise,recommend}=da;

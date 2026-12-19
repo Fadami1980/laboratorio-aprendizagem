@@ -15,6 +15,10 @@
     {"disciplineId":"direito_administrativo","discipline":"Direito Administrativo","theme":"Atos administrativos","subtheme":"Classificação","contentId":"da.margem","content":"Margem de decisão","skills":["Distinguir vinculação e discricionariedade"]},
     {"disciplineId":"direito_administrativo","discipline":"Direito Administrativo","theme":"Atos administrativos","subtheme":"Classificação","contentId":"da.alcance","content":"Destinatários","skills":["Identificar atos gerais e individuais"]},
     {"disciplineId":"direito_administrativo","discipline":"Direito Administrativo","theme":"Atos administrativos","subtheme":"Classificação","contentId":"da.formacao","content":"Formação da vontade","skills":["Comparar atos simples, complexos e compostos"]},
-    {"disciplineId":"direito_administrativo","discipline":"Direito Administrativo","theme":"Atos administrativos","subtheme":"Classificação","contentId":"da.combinacao","content":"Critérios combinados","skills":["Classificar um caso por dois critérios"]}
+    {"disciplineId":"direito_administrativo","discipline":"Direito Administrativo","theme":"Atos administrativos","subtheme":"Classificação","contentId":"da.combinacao","content":"Critérios combinados","skills":["Classificar um caso por dois critérios"]},
+    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.pilares","content":"Propriedades da informação","skills":["Distinguir confidencialidade, integridade e disponibilidade"]},
+    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.acesso","content":"Identidade e acesso","skills":["Separar autenticação, autorização e fatores"]},
+    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.ameacas","content":"Ameaças e manipulação","skills":["Distinguir ameaças e técnicas de manipulação"]},
+    {"disciplineId":"informatica","discipline":"Informática","theme":"Segurança da informação","subtheme":"Conceitos e aplicações","contentId":"info.protecao","content":"Medidas de proteção","skills":["Associar controles a finalidades"]}
   ]
 }

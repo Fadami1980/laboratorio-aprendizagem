@@ -96,6 +96,48 @@
       }
     },
     {
+      "file": "treino-informatica.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "info.lab.associacao",
+        "gameVersion": "1.0.0",
+        "title": "Associação de conceitos de segurança da informação",
+        "disciplineId": "informatica",
+        "contentIds": [
+          "info.pilares",
+          "info.acesso",
+          "info.ameacas",
+          "info.protecao"
+        ],
+        "keywords": [
+          "confidencialidade",
+          "integridade",
+          "disponibilidade",
+          "autenticação",
+          "autorização",
+          "phishing",
+          "engenharia social",
+          "vírus",
+          "worm",
+          "trojan",
+          "ransomware",
+          "backup",
+          "criptografia",
+          "multifator"
+        ],
+        "mechanic": "associacao",
+        "evaluationProfile": "info.seg.v1",
+        "capabilities": [
+          "timing",
+          "free",
+          "directed",
+          "partial_score",
+          "error_tags"
+        ],
+        "estimatedMinutes": 5
+      }
+    },
+    {
       "file": "treino-proposicoes.html",
       "manifest": {
         "protocolVersion": 1,
