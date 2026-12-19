@@ -41,6 +41,11 @@ export function practice({profile,name,explain,render,hint,localOnly=false}) {
       add(card,'p','Recentes (até 10) · '+ratio(t.recent));
       add(card,'p','Aplicação · '+ratio(t.application));
       add(card,'p','Compreensão da regra · '+ratio(t.concept));
+      if(t.recall) add(card,'p','Recordação · '+ratio(t.recall));
+      if(t.retention) {
+        add(card,'p','Aquisição inicial · '+t.acquired+' de '+t.items.length);
+        add(card,'p','Retenção sem dica · '+ratio(t.retention));
+      }
       if(t.autonomous) add(card,'p','Sem dica · '+ratio(t.autonomous));
       add(card,'p','Com dica · '+t.assisted);
       add(card,'p','Revisões devidas '+t.due+' · Retomadas '+t.retry);

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Certo ou errado — Princípios fundamentais da Constituição Federal · Direito Constitucional</title>
+<script type="application/json" id="learning-meta">
+{
+  "protocolVersion": 1,
+  "gameId": "dc.lab.principios",
+  "gameVersion": "1.0.0",
+  "title": "Certo ou errado — Princípios fundamentais da Constituição Federal",
+  "disciplineId": "direito_constitucional",
+  "contentIds": [
+    "dc.fundamentos",
+    "dc.poderes",
+    "dc.objetivos",
+    "dc.internacional"
+  ],
+  "keywords": [
+    "CF/88",
+    "constitucional",
+    "soberania",
+    "fundamentos",
+    "poderes",
+    "objetivos",
+    "relações internacionais"
+  ],
+  "mechanic": "certo_errado",
+  "evaluationProfile": "dc.principios.v1",
+  "capabilities": [
+    "timing",
+    "free",
+    "directed"
+  ],
+  "estimatedMinutes": 5
+}
+</script>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:820px;color:#202947;background:#eff3f7;font:16px/1.5 system-ui}
+header,.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+a,header{color:#183d62;font-weight:650}h1{font: bold clamp(30px,6vw,44px) Georgia;margin:24px 0 6px}
+section,article,aside{padding:16px;border:1px solid #dedfeb;border-radius:16px;background:white;margin:12px 0}
+h2,h3,p{margin:6px 0 12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
+button,select,input{font:inherit;padding:10px;border:1px solid #aba8cf;border-radius:10px;background:#fff;color:#174d51;min-height:46px;max-width:100%;margin:3px 0}
+button{font-weight:650;cursor:pointer;touch-action:manipulation}
+.primary,button[aria-pressed=true]{background:#183d62;color:white}button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid #db7317;outline-offset:2px}
+#choices{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;margin:20px 0}
+#choices button{min-width:44px}#word{font: bold 2rem Georgia;color:#174d51;text-align:center}
+#feedback,#status{color:#14645b;font-weight:600}small{color:#505873}article{margin:0}
+#practice{text-align:center}#practice .row{text-align:left}
+#choices button{min-width:112px;font-size:1.15rem}
+#word{font:1.35rem/1.5 Georgia;background:#f6f3ea;color:#172e4a;text-align:left;padding:18px;border-left:4px solid #b38b49}
+#hint{color:#624414}#feedback{text-align:left}
+h1{font-size:clamp(1.65rem,5vw,2.4rem)}
+</style>
+<header><span>SGPA · Direito Constitucional</span><a href="biblioteca.html?disciplina=direito_constitucional">Biblioteca</a></header>
+<main>
+<h1>Certo ou errado — Princípios fundamentais da Constituição Federal</h1>
+<div id="status" role="status">Carregando…</div>
+<div id="menu" hidden>
+<section><h2>Título I · Artigos 1º a 4º</h2>
+<p>Julgue o enunciado antes de consultar a justificativa. Laboratório local com dados fictícios.</p>
+<p><small>CF/88 · Texto promulgado em 05/10/1988. Conferência externa da redação vigente pendente. <a href="https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm" target="_blank" rel="noopener noreferrer">Texto oficial no Planalto</a></small></p>
+<button id="activate" class="primary">Ativar jogo</button>
+<div id="modes" hidden>
+<button class="primary" id="free">Treino livre</button>
+<label>Conteúdo <select id="target"><option value="dc.fundamentos">Fundamentos da República</option><option value="dc.poderes">Separação dos Poderes</option><option value="dc.objetivos">Objetivos fundamentais</option><option value="dc.internacional">Relações internacionais</option></select></label>
+<button id="guided">Treino dirigido</button>
+</div></section>
+<section><h2>Administrador Geral</h2><div id="tasks"></div></section>
+<h2>Painel de Direito Constitucional</h2><p id="time"></p><div class="grid" id="metrics"></div>
+<p><small>Perfil experimental v1 · O primeiro acerto sem dica inicia um intervalo de 24 h. Retenção mede respostas sem dica após o intervalo. Erros e uso de dica sugerem retomada. A duração não altera a nota. Os resultados não comprovam domínio.</small></p>
+</div>
+<section id="practice" hidden>
+<div class="row"><b id="mode"></b><output id="elapsed"></output></div>
+<div id="exercise">
+<h2 id="prompt"></h2><p id="word" aria-live="polite"></p>
+<p id="instruction"></p><div id="choices"></div>
+<div id="actions"><button id="help">Ver dica</button> <button class="primary" id="submit">Conferir</button></div>
+<p id="hint"></p><p id="feedback" role="status"></p>
+<button id="next" class="primary" hidden>Próxima questão</button>
+</div>
+<hr><button id="pause">Pausar</button> <button id="end">Encerrar</button>
+</section>
+</main>
+<script type="module" src="constitucional.mjs"></script>
+</html>

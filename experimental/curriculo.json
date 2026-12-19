@@ -7,6 +7,10 @@
     {"disciplineId":"portugues","discipline":"Língua Portuguesa","theme":"Fonologia","subtheme":"Encontros vocálicos","contentId":"port.fon.ditongo","content":"Ditongo","skills":["Aplicar divisão silábica","Reconhecer ditongo"]},
     {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.proposicao","content":"Reconhecimento","skills":["Distinguir proposições de outros enunciados"]},
     {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.valor","content":"Valores lógicos","skills":["Determinar valores de verdade"]},
-    {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.composta","content":"Construção e operadores","skills":["Formalizar e avaliar proposições compostas"]}
+    {"disciplineId":"raciocinio_logico","discipline":"Raciocínio Lógico","theme":"Lógica proposicional","subtheme":"Proposições","contentId":"rl.composta","content":"Construção e operadores","skills":["Formalizar e avaliar proposições compostas"]},
+    {"disciplineId":"direito_constitucional","discipline":"Direito Constitucional","theme":"Constituição Federal de 1988","subtheme":"Princípios fundamentais","contentId":"dc.fundamentos","content":"Fundamentos da República","skills":["Distinguir fundamentos e objetivos"]},
+    {"disciplineId":"direito_constitucional","discipline":"Direito Constitucional","theme":"Constituição Federal de 1988","subtheme":"Princípios fundamentais","contentId":"dc.poderes","content":"Separação dos Poderes","skills":["Aplicar independência e harmonia"]},
+    {"disciplineId":"direito_constitucional","discipline":"Direito Constitucional","theme":"Constituição Federal de 1988","subtheme":"Princípios fundamentais","contentId":"dc.objetivos","content":"Objetivos fundamentais","skills":["Identificar finalidades constitucionais"]},
+    {"disciplineId":"direito_constitucional","discipline":"Direito Constitucional","theme":"Constituição Federal de 1988","subtheme":"Princípios fundamentais","contentId":"dc.internacional","content":"Relações internacionais","skills":["Relacionar princípios e situações internacionais"]}
   ]
 }

@@ -27,6 +27,39 @@
       }
     },
     {
+      "file": "treino-constitucional.html",
+      "manifest": {
+        "protocolVersion": 1,
+        "gameId": "dc.lab.principios",
+        "gameVersion": "1.0.0",
+        "title": "Certo ou errado — Princípios fundamentais da Constituição Federal",
+        "disciplineId": "direito_constitucional",
+        "contentIds": [
+          "dc.fundamentos",
+          "dc.poderes",
+          "dc.objetivos",
+          "dc.internacional"
+        ],
+        "keywords": [
+          "CF/88",
+          "constitucional",
+          "soberania",
+          "fundamentos",
+          "poderes",
+          "objetivos",
+          "relações internacionais"
+        ],
+        "mechanic": "certo_errado",
+        "evaluationProfile": "dc.principios.v1",
+        "capabilities": [
+          "timing",
+          "free",
+          "directed"
+        ],
+        "estimatedMinutes": 5
+      }
+    },
+    {
       "file": "treino-proposicoes.html",
       "manifest": {
         "protocolVersion": 1,
