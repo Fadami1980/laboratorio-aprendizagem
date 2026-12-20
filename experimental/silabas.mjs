@@ -6,6 +6,7 @@ const explain={hiato_nao_separado:'Hiato unido',ditongo_separado:'Ditongo separa
   classificacao_incorreta:'Classificação incorreta'};
 
 practice({profile,explain,name:'Português',
+  assess:(rows,gameId)=>profile.summarizeProgress(rows,new Date(),{...profile.settings,gameId}),
   hint:()=>'No hiato, as vogais ficam em sílabas distintas. No ditongo, a vogal e a semivogal permanecem juntas.',
   render({el,item,add,locked,status}) {
     const cuts=new Set();

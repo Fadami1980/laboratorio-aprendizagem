@@ -3,14 +3,15 @@ import {loadCatalog,inventory} from '../sgpa/catalogo.mjs';
 import {activeClock,activeTime,questionRecovery} from '../sgpa/tempo.mjs';
 import {planFor} from './perfis.mjs';
 
-export function practice({profile,name,explain,render,hint,localOnly=false}) {
-  const {labels,bank,summarizeProgress,selectExercise}=profile;
+export function practice({profile,name,explain,render,hint,localOnly=false,assess}) {
+  const {labels,bank,selectExercise}=profile;
   const el=id=>document.getElementById(id);
   const manifest=JSON.parse(el('learning-meta').textContent);
   const {gameId,gameVersion,disciplineId,contentIds}=manifest;
   const requested=new URLSearchParams(location.search).get('conteudo');
   if (contentIds.includes(requested)) el('target').value=requested;
   const history=()=>contentIds.flatMap(id=>core.byContent(id));
+  const progressForGame=()=>assess?assess(history(),gameId):profile.summarizeProgress(history());
   let core,data,session,item,timer,last,limit,used=0,busy=false,answered=false,help=false,grade;
   const status=text=>{el('status').textContent=text;};
   function add(parent,tag,text) {
@@ -29,7 +30,7 @@ export function practice({profile,name,explain,render,hint,localOnly=false}) {
     const active=core.gameStatus(gameId)==='ativo';
     el('activate').hidden=active;
     el('modes').hidden=!active;
-    const summary=summarizeProgress(history());
+    const summary=progressForGame();
     el('time').textContent=summary.activeSeconds==null?'Tempo ainda não medido':
       'Tempo ativo · '+summary.activeSeconds.toFixed(2)+' s · horário '+(summary.uncertain?'incerto':'estimado');
     el('metrics').replaceChildren();
@@ -50,7 +51,7 @@ export function practice({profile,name,explain,render,hint,localOnly=false}) {
       add(card,'p','Com dica · '+t.assisted);
       add(card,'p','Revisões devidas '+t.due+' · Retomadas '+t.retry);
       for (const [tag,count] of Object.entries(t.errors)) add(card,'p',(explain[tag]??tag)+' · '+count);
-      add(card,'small',t.accumulated.count?'Confiança experimental baixa':'Sem evidências');
+      add(card,'small',t.accumulated.count?'Confiança experimental baixa':'Não avaliado neste jogo · Sem evidências');
     }
     const box=el('tasks');
     box.replaceChildren();
@@ -110,7 +111,7 @@ export function practice({profile,name,explain,render,hint,localOnly=false}) {
   }
   function question() {
     const draft=recovery.restore(core,session);
-    item=bank.find(i=>i.exerciseId===draft?.exerciseId) ?? selectExercise(summarizeProgress(history()),session.contentId);
+    item=bank.find(i=>i.exerciseId===draft?.exerciseId) ?? selectExercise(progressForGame(),session.contentId);
     answered=false;
     help=draft?.helpUsed??false;
     timer=draft.timer;

@@ -4,12 +4,12 @@ import {summarizeProgress, selectExercise, recommend} from '../sgpa/matematica.m
 
 const date = n => new Date(Date.UTC(2026,0,1+n,15));
 const event = (n=0, result='correct', exerciseId='soma:1:2') => ({
-  disciplineId:'matematica', contentId:'mat.soma', exerciseId, sessionId:'s',
+  gameId:'mat.lab.soma', disciplineId:'matematica', contentId:'mat.soma', exerciseId, sessionId:'s',
   result, occurredAt:date(n).toISOString(), activeSeconds:2
 });
 const initial = [event(),event(),event()];
 const games = [{disciplineId:'matematica', contentIds:['mat.soma'], capabilities:['directed'],
-  estimatedMinutes:5, gameId:'exemplo'}];
+  estimatedMinutes:5, gameId:'mat.lab.soma', evaluationProfile:'mat.soma.v2_1'}];
 
 test('Sem evidência, sem tempo e zero de precisão são distintos', () => {
   const empty = summarizeProgress([event(0,'ungraded'), {...event(),contentId:'outro'}]);
@@ -72,6 +72,6 @@ test('Recomendação justificada só com provedor disponível', () => {
   const [r] = recommend(s,games);
   assert.equal(r.type,'review');
   assert.ok(r.reason && r.urgency===1 && r.minutesSuggested===5);
-  assert.deepEqual(r.gameIds,['exemplo']);
+  assert.deepEqual(r.gameIds,['mat.lab.soma']);
   assert.equal(recommend(summarizeProgress([]),games)[0].confidence,'unknown');
 });

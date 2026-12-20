@@ -2,16 +2,27 @@ import { activeTime } from './tempo.mjs';
 // Perfil experimental da Soma v2.1. Entradas em ordem de registro.
 const calendar = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'});
 const day = value => Date.parse(calendar.format(new Date(value))) / 86400000;
-const profileVersion = 'mat.soma.v2_1';
+export const profileVersion = 'mat.soma.v2_1';
+export const gameId = 'mat.lab.soma';
+// Grupo aprovado para a Soma e os provedores de operações da v2.1.
+// O mesmo conteúdo ou exercício, sozinho, não autoriza compartilhar.
+const shared = new Set([gameId, 'soma', 'operacoes', 'integrado']);
+function compatible(scope, provider) {
+  return scope === provider || (shared.has(scope) && shared.has(provider));
+}
+export function somaHistory(history, scope = gameId) {
+  return history.filter(e => e.disciplineId === 'matematica' && e.contentId === 'mat.soma' &&
+    compatible(scope, e.gameId));
+}
 
 function precision(sample) {
   const correct = sample.filter(e => e.result === 'correct').length;
   return {correct, count:sample.length, rate:sample.length ? correct/sample.length : null};
 }
 
-export function summarizeProgress(history, now = new Date()) {
+export function summarizeProgress(history, now = new Date(), scope = gameId) {
   const today = day(now);
-  const attempts = history.filter(e => e.disciplineId === 'matematica' && e.contentId === 'mat.soma');
+  const attempts = somaHistory(history, scope);
   const events = attempts.filter(e => ['correct','incorrect'].includes(e.result));
   const items = new Map();
   for (const e of events) {
@@ -36,7 +47,7 @@ export function summarizeProgress(history, now = new Date()) {
   const due = states.filter(s => s.due <= today);
   const timed = attempts.filter(e => Number.isFinite(e.activeSeconds));
   return {
-    profileVersion, today, items, attempts: attempts.length,
+    gameId:scope, profileVersion, today, items, attempts: attempts.length,
     accumulated: precision(events), recent: precision(events.slice(-50)),
     acquired: states.filter(s => s.stage >= 1).length,
     due: due.length, reviews: due.filter(s => s.stage >= 1).length,
@@ -46,9 +57,9 @@ export function summarizeProgress(history, now = new Date()) {
   };
 }
 
-export function selectExercise(bank, history, sessionId, now = new Date()) {
-  const {items, today} = summarizeProgress(history, now);
-  const recent = history.filter(e => e.sessionId === sessionId).slice(-3);
+export function selectExercise(bank, history, sessionId, now = new Date(), scope = gameId) {
+  const {items, today} = summarizeProgress(history, now, scope);
+  const recent = somaHistory(history, scope).filter(e => e.sessionId === sessionId).slice(-3);
   const fresh = bank.filter(q => !recent.some(e => e.exerciseId === q.id));
   const eligible = fresh.length ? fresh : bank;
   const due = eligible.filter(q => items.get(q.id)?.due <= today);
@@ -62,7 +73,9 @@ export function selectExercise(bank, history, sessionId, now = new Date()) {
 // Sem comparação entre disciplinas. Duração sugerida pelo provedor ativo.
 export function recommend(summary, providers) {
   const {reviews, relearn, due, items, accumulated} = summary;
-  const games = providers.filter(g => g.disciplineId === 'matematica' &&
+  const games = providers.filter(g => compatible(summary.gameId, g.gameId) &&
+    (g.state == null || g.state === 'ativo') && g.disciplineId === 'matematica' &&
+    g.evaluationProfile === profileVersion &&
     g.contentIds.includes('mat.soma') && g.capabilities.includes('directed'));
   if (!games.length) return [];
   const minutes = Math.min(...games.map(g => g.estimatedMinutes));

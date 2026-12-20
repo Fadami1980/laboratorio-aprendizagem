@@ -64,8 +64,8 @@ export function evaluate(item,response) {
 const measure=rows=>({count:rows.length,correct:rows.filter(e=>e.result==='correct').length,
   partial:rows.filter(e=>e.result==='partial').length});
 const ids=new Map(bank.map(i=>[i.exerciseId,i]));
-export function summarizeProgress(history,now=new Date()) {
-  const events=history.filter(e=>e.disciplineId===disciplineId&&e.gameId===gameId&&e.rubricVersion===1&&
+export function summarizeProgress(history,now=new Date(),scope=gameId) {
+  const events=history.filter(e=>e.disciplineId===disciplineId&&e.gameId===scope&&e.rubricVersion===1&&
     ids.get(e.exerciseId)?.contentId===e.contentId&&['correct','partial','incorrect'].includes(e.result))
     .sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt)||a.attemptId.localeCompare(b.attemptId));
   const topics=Object.keys(labels).map(contentId=>{
@@ -85,7 +85,7 @@ export function summarizeProgress(history,now=new Date()) {
       retry:items.filter(i=>i.state==='retry').length,due:items.filter(i=>i.state==='due').length};
   });
   const timed=events.filter(e=>Number.isFinite(e.activeSeconds));
-  return {topics,last:events.at(-1)?.exerciseId,activeSeconds:timed.length?activeTime(timed):null,
+  return {gameId:scope,topics,last:events.at(-1)?.exerciseId,activeSeconds:timed.length?activeTime(timed):null,
     uncertain:timed.some(e=>e.clockErrorMs==null)};
 }
 export function selectExercise(summary,target=null) {
@@ -98,7 +98,8 @@ export function selectExercise(summary,target=null) {
 }
 export function recommend(summary,providers) {
   return summary.topics.flatMap(t=>{
-    const games=providers.filter(g=>g.disciplineId===disciplineId&&g.state==='ativo'&&
+    const games=providers.filter(g=>g.gameId===summary.gameId&&g.evaluationProfile===settings.profileVersion&&
+      g.disciplineId===disciplineId&&g.state==='ativo'&&
       g.contentIds.includes(t.contentId)&&g.capabilities.includes('directed'));
     if(!games.length||t.items.every(i=>i.state==='recent')) return [];
     const minutes=Math.min(...games.map(g=>g.estimatedMinutes)), sampleSize=t.accumulated.count;

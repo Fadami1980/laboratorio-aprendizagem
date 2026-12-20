@@ -35,7 +35,8 @@ with TemporaryDirectory() as profile, sync_playwright() as p:
       const attempts=a.byContent(event.contentId);
       const plan=items=>buildPlan({now:new Date(event.occurredAt),weekly:60,immediate:10,
         recommendations:[],activeIds:[],attempts:items}).used;
-      assert(attempts.length===2 && plan(attempts)===30 && summarizeProgress(attempts).activeSeconds===30,'Tempo');
+      assert(attempts.length===2 && plan(attempts)===30 && summarizeProgress(attempts,new Date(event.occurredAt),mat.gameId).activeSeconds===30,'Tempo');
+      assert(summarizeProgress(attempts).attempts===0,'Jogo independente contaminou a Soma');
       const more=[...attempts,{...event,sessionId:crypto.randomUUID(),attemptId:crypto.randomUUID(),
         occurredAt:'2026-12-14T12:00:15.000Z'}];
       assert(plan(more)===45 && plan(more.reverse())===45,'Sobreposição parcial');

@@ -16,7 +16,10 @@ export function planFor(core,topics,rows,disciplineId,now=new Date()) {
   const profiles=[math,portuguese,logic];
   if (!('outbox' in core)) profiles.push(constitutional,administrative,computing,maps);
   const recommendations=profiles.flatMap(profile=>
-    profile.recommend(profile.summarizeProgress(attempts,now),active));
+    profile.recommend(profile.summarizeProgress(attempts,now),active))
+    .map(r=>({...r,gameIds:r.gameIds.filter(id=>active.some(g=>
+      g.gameId===id && g.evaluationProfile===r.profileVersion)),
+      reason:r.sampleSize?r.reason:'Não avaliado neste jogo. '+r.reason}));
   return buildPlan({...settings,now,disciplineId,recommendations,attempts,blocks,
     activeIds:active.map(r=>r.gameId)});
 }

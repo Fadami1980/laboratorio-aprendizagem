@@ -1,5 +1,6 @@
 import {activeTime} from './tempo.mjs';
 
+export const gameId='port.fon.divisao_silabica';
 export const profileVersion='port.segmentacao.v1';
 export const hiato='port.fon.hiato', ditongo='port.fon.ditongo';
 export const labels={[hiato]:'Hiato',[ditongo]:'Ditongo'};
@@ -61,7 +62,7 @@ function measures(events) {
     partial:events.filter(e=>e.result==='partial').length};
 }
 export function summarizeProgress(history,now=new Date(),config=settings) {
-  const attempts=history.filter(e=>e.disciplineId==='portugues' &&
+  const attempts=history.filter(e=>e.gameId===(config.gameId??gameId) && e.disciplineId==='portugues' &&
     byId.get(e.exerciseId)?.contentId===e.contentId && e.rubricVersion===1 &&
     ['correct','partial','incorrect'].includes(e.result))
     .sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt)||a.attemptId.localeCompare(b.attemptId));
@@ -83,7 +84,7 @@ export function summarizeProgress(history,now=new Date(),config=settings) {
       due:items.filter(i=>i.state==='review').length,retry:items.filter(i=>i.state==='retry').length};
   });
   const timed=attempts.filter(e=>Number.isFinite(e.activeSeconds));
-  return {profileVersion:config.profileVersion,retryEvery:config.retryEvery??settings.retryEvery,topics,activeSeconds:timed.length?activeTime(timed):null,
+  return {gameId:config.gameId??gameId,profileVersion:config.profileVersion,retryEvery:config.retryEvery??settings.retryEvery,topics,activeSeconds:timed.length?activeTime(timed):null,
     uncertain:timed.some(e=>e.clockErrorMs==null),last:attempts.at(-1)?.exerciseId};
 }
 
@@ -99,7 +100,8 @@ export function selectExercise(summary,contentId=null) {
 
 export function recommend(summary,providers) {
   return summary.topics.flatMap(t=>{
-    const games=providers.filter(g=>g.disciplineId==='portugues' && g.contentIds.includes(t.contentId)
+    const games=providers.filter(g=>g.gameId===summary.gameId && g.state==='ativo' &&
+      g.evaluationProfile===profileVersion && g.disciplineId==='portugues' && g.contentIds.includes(t.contentId)
       && g.capabilities.includes('directed'));
     if (!games.length || t.items.every(i=>i.state==='recent')) return [];
     const minutes=Math.min(...games.map(g=>g.estimatedMinutes));

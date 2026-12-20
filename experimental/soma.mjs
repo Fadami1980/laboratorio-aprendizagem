@@ -2,7 +2,7 @@ import { activeTime, questionRecovery } from '../sgpa/tempo.mjs';
 import { loadCatalog } from '../sgpa/catalogo.mjs';
 import { setupPlanner } from './planejamento.mjs';
 let renderPlan, limit;
-import { selectExercise } from '../sgpa/matematica.mjs';
+import { selectExercise, somaHistory } from '../sgpa/matematica.mjs';
 import { renderMath } from './painel.mjs';
 import { workspace } from './conta.mjs';
 
@@ -14,7 +14,7 @@ const bank = Array.from({length:121}, (_, i) => {
   return { id: 'soma:'+a+':'+b, text: a+' + '+b, sum: a+b };
 });
 let timer, core, session, question, busy = false, elapsed = 0, total = 0, last, action;
-const history = () => core.byContent(contentId);
+const history = () => somaHistory(core.byContent(contentId), gameId);
 const recovery=questionRecovery(
   ()=>({core,session,planned:limit,busy,timer,exerciseId:question?.id}),
   message=>{el('status').textContent=message;});
@@ -93,7 +93,7 @@ function menu(message) {
   el('play').hidden = true;
   el('menu').hidden = false;
   const active = core.gameStatus(gameId) === 'ativo';
-  renderMath(history(), active ? [manifest] : []);
+  renderMath(history(), active ? [manifest] : [], gameId);
   el('activate').hidden = active;
   el('free').hidden = el('guided').hidden = !active;
   el('history').textContent = 'Respostas salvas · '+history().length;
@@ -107,7 +107,7 @@ function stats() {
 function next() {
   const restored=recovery.restore(core,session);
   timer=restored.timer;
-  question = bank.find(q=>q.id===restored.exerciseId) ?? selectExercise(bank, history(), session.sessionId);
+  question = bank.find(q=>q.id===restored.exerciseId) ?? selectExercise(bank, history(), session.sessionId, new Date(), gameId);
   elapsed = timer.elapsed();
   el('eq').textContent = question.text;
   el('answer').textContent = '';

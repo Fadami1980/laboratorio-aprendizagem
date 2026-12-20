@@ -55,10 +55,10 @@ test('G03 · conclusão preservada mesmo após troca de recomendação',()=>{
 });
 test('G02 · evidência ausente difere de resposta errada',()=>{
   const provider = {disciplineId:'matematica',contentIds:['mat.soma'],capabilities:['directed'],
-    estimatedMinutes:5,gameId:'x'};
-  const task = events => plan({recommendations:recommend(summarizeProgress(events,now),[provider])}).tasks[0];
+    estimatedMinutes:5,gameId:'mat.lab.soma',evaluationProfile:'mat.soma.v2_1'};
+  const task = events => plan({activeIds:[provider.gameId],recommendations:recommend(summarizeProgress(events,now),[provider])}).tasks[0];
   assert.equal(task([]).sampleSize,0);
-  const error = task([{...event,disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:2',result:'incorrect'}]);
+  const error = task([{...event,gameId:provider.gameId,disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:2',result:'incorrect'}]);
   assert.equal(error.sampleSize,1);
   assert.equal(error.type,'relearning');
 });

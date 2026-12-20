@@ -87,7 +87,7 @@ test('P01 · direta, binária, parcial, ajuda e sem avaliação no mesmo núcleo
 });
 test('P02/P05 · versão e intervalo de Português independentes da Soma e da velocidade',()=>{
   const now=new Date(+date+86400000);
-  const base=[{disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:2',
+  const base=[{gameId:'mat.lab.soma',disciplineId:'matematica',contentId:'mat.soma',exerciseId:'soma:1:2',
     occurredAt:date.toISOString(),result:'correct',activeSeconds:3}];
   const events=[...base,event(application,[2,3],{activeSeconds:100})];
   const before=math.summarizeProgress(base,now);

@@ -14,7 +14,7 @@ export function setupPlanner(core, manifest, perform, launch) {
     const attempts = core.byContent(manifest.contentIds[0]);
     const active = core.gameStatus(manifest.gameId) === 'ativo';
     const now = new Date();
-    const summary = summarizeProgress(attempts,now);
+    const summary = summarizeProgress(attempts,now,manifest.gameId);
     const rows=core.manifests().map(g=>({...g,state:core.gameStatus(g.gameId)}));
     const topics=[...new Set(rows.flatMap(g=>g.contentIds))].map(contentId=>({contentId}));
     const plan=planFor(core,topics,rows,manifest.disciplineId,now);

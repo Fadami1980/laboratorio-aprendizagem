@@ -1,11 +1,11 @@
 import { summarizeProgress, recommend } from '../sgpa/matematica.mjs';
 
 function accuracy({count, correct, rate}) {
-  return count ? Math.round(rate*100)+'% · '+correct+'/'+count : 'Não avaliado';
+  return count ? Math.round(rate*100)+'% · '+correct+'/'+count : 'Não avaliado neste jogo';
 }
 
-export function renderMath(events, providers) {
-  const s = summarizeProgress(events);
+export function renderMath(events, providers, gameId) {
+  const s = summarizeProgress(events, new Date(), gameId);
   const [suggestion] = recommend(s, providers);
   const metrics = document.getElementById('metrics');
   metrics.replaceChildren();
