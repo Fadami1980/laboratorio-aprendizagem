@@ -88,6 +88,8 @@ function replay(entries) {
           return 'inalterado';
       }
       drafts.set(id,draft);
+      // O fim do trecho durável orienta a próxima sessão, sem creditar o rascunho.
+      observe(draft.timing);
     },
     record(event) {
       const result = local.record(event);
