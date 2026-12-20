@@ -41,10 +41,10 @@ test('Referência confiável prevalece sobre a data do bloco',()=>{
   assert.deepEqual([mon.used,mon.estimated],[15,false]);
 });
 
-test('Projeção sem data confiável distingue plano estimado e treino sem semana',()=>{
+test('Projeção sem data confiável mantém plano e treino sem semana',()=>{
   const a=event('a',100,115,null);
   const sun=plan([a],-1,[block]);
-  assert.deepEqual([sun.used,sun.estimated],[15,true]);
+  assert.deepEqual([sun.used,sun.unassigned,sun.planned],[0,15,15]);
   assert.equal(plan([a],200,[block]).used,0);
   for (const now of [-1,200]) {
     const p=plan([a,a],now);

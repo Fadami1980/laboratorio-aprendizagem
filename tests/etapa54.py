@@ -79,14 +79,15 @@ def alternate(page, manifests, shift, mixed=False):
       const intact=equal(rows,events)&&core.count()===7&&rows.every((r,i)=>
         r.clockErrorMs===null&&equal(r.spansV1.slice(0,4),saved[i].timing.spansV1));
       core.close();
-      return {intact,seconds:rows.map(r=>r.activeSeconds),used:plan.used,
+      return {intact,seconds:rows.map(r=>r.activeSeconds),used:plan.used,total:plan.total,unassigned:plan.unassigned,
         done:games.map(g=>plan.history.find(h=>h.gameId===g.gameId).done)};
     }""",dict(games=manifests,before=before,after=after,shift=shift,resumeOffsets=resume_offsets))
     print(shift, "misto" if mixed else "fixo", expected, result)
     assert result['intact']
     assert result['seconds']==[a+b for a,b in zip(before,after)]
-    assert abs(result['used']-expected)<=36
-    assert result['done']==result['seconds'] and result['used']==expected
+    assert abs(result['total']-expected)<=36
+    assert result['done']==result['seconds'] and result['total']==expected
+    assert result['used']==0 and result['unassigned']==expected
 
 
 def overlap(page, games):

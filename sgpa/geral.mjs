@@ -59,18 +59,38 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
       if (estimate) estimated=true;
     }
   }
-  const reliable=e=>e.attemptId && e.spansV1 && Number.isFinite(e.clockErrorMs) && !e.legacy;
-  function byInterval(e,start,end) {
-    if (!reliable(e)) return;
+  function byInterval(error,start,end) {
     const first=dateOf(start), last=dateOf(end-1);
     if (last<monday || first>date) {
-      if (dateOf(end-1+e.clockErrorMs)>=monday && dateOf(start-e.clockErrorMs)<=date) estimated=true;
+      if (dateOf(end-1+error)>=monday && dateOf(start-error)<=date) estimated=true;
       return;
     }
     if (first<monday) start=civilStart(monday);
     if (last>date) end=civilStart(new Date(Date.parse(date)+86400000).toISOString().slice(0,10));
     used+=(end-start)/1000;
-    if (dateOf(start-e.clockErrorMs)<monday || dateOf(end-1+e.clockErrorMs)>date) estimated=true;
+    if (dateOf(start-error)<monday || dateOf(end-1+error)>date) estimated=true;
+  }
+  // A duração e o progresso continuam com a união original. Para a semana,
+  // só comparar referências que cobrem exatamente o mesmo trecho.
+  function assignWeek(intervals) {
+    const active=new Set();
+    const edges=intervals.flatMap(i=>[i.start,i.end]).sort((a,b)=>a-b);
+    let index=0, start=edges[0];
+    for (const end of edges) {
+      if (start===end) continue;
+      while (intervals[index]?.start===start) active.add(intervals[index++]);
+      let error=Infinity;
+      const dates=new Set();
+      for (const i of active) {
+        if (i.end<=start) { active.delete(i); continue; }
+        const e=i.event;
+        if (Number.isFinite(e.clockErrorMs)) error=Math.min(error,e.clockErrorMs);
+        else if (e.clockErrorMs===undefined) dates.add(dateOf(e.occurredAt));
+      }
+      if (Number.isFinite(error)) byInterval(error,start,end);
+      else if (active.size) byDay(dates.size===1 ? [...dates][0] : null,(end-start)/1000,true);
+      start=end;
+    }
   }
   const timed=[...attempts];
   for (const block of sessions.values()) {
@@ -78,19 +98,17 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
     if (residual) timed.push(residual);
     else if (block.residual) {
       progressOf(block.sessionId,block.residual);
-      byDay(block.date,block.residual,true);
+      unassigned+=block.residual;
     }
   }
-  for (const [e,duration] of credited(timed,byInterval)) {
+  for (const [e,duration] of credited(timed,undefined,assignWeek)) {
     progressOf(e.sessionId,duration);
-    if (reliable(e)) continue;
-    // Se o horário foi projetado, a data do bloco é a referência do plano.
-    // Treino livre sem referência civil fica separado de qualquer semana.
+    // Dados sem segmentos dedutíveis não participam da união.
+    if (e.attemptId && !e.legacy && Number.isFinite(Date.parse(e.occurredAt))) continue;
     const legacy=e.legacy?.original?.day;
-    const blockDay=sessions.get(e.sessionId)?.date;
-    const oldDate=e.clockErrorMs===undefined && Number.isFinite(Date.parse(e.occurredAt))
+    const recorded=e.clockErrorMs===undefined && Number.isFinite(Date.parse(e.occurredAt))
       ? dateOf(e.occurredAt) : null;
-    byDay(legacy ?? blockDay ?? oldDate,duration,!legacy);
+    byDay(legacy ?? recorded,duration,!legacy);
   }
   const weeklyLeft = seconds(Math.max(0, weekly*60-used));
   let left = Math.max(0, Math.min(weeklyLeft, seconds(immediate*60-planned)));

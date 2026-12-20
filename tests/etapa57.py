@@ -50,7 +50,7 @@ def sunday(page, first):
         blocks:c.planning().blocks,activeIds:[],recommendations:[]});
       const sun=plan(new Date(real)),mon=plan(new Date(real+86400000));
       const intact=events.every(e=>JSON.stringify(e)===JSON.stringify(c.byContent(e.contentId)[0]));
-      const result=[c.count(),intact,activeTime(events),sun.used,mon.used,sun.weeklyLeft,mon.weeklyLeft];
+      const result=[c.count(),intact,activeTime(events),sun.used,mon.used,sun.weeklyLeft,mon.weeklyLeft,sun.total,mon.total,sun.unassigned,mon.unassigned];
       c.close();
       return result;
     }""",dict(first=first,games=games))
@@ -125,10 +125,11 @@ def run(p):
         expect(page.locator("#budget")).to_contain_text("Saldo provisório")
         page.goto(base+"biblioteca.html")
         expect(page.locator("#suggestion")).to_contain_text("sem semana determinada")
-        page.goto(base+"treino-silabas.html")
-        expect(page.locator("#tasks")).to_contain_text("Saldo provisório")
+        for game in ['silabas','proposicoes','constitucional','administrativo','informatica','mapas']:
+            page.goto(base+'treino-'+game+'.html')
+            expect(page.locator("#tasks")).to_contain_text("Saldo provisório · 1.801 s no histórico sem semana determinada")
         page.context.close()
-        assert all(r==[7,True,1800,1800,0,5400,7200] for r in results)
+        assert all(r==[7,True,1800,0,0,7200,7200,1800,1800,1800,1800] for r in results)
         assert all('1800.0 s' in value for value in times)
 
 

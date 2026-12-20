@@ -47,7 +47,7 @@ export function validSpans(event) {
 }
 
 // Cada trecho recebe crédito uma vez, sem alterar o diário.
-export function credited(events, onInterval) {
+export function credited(events, onInterval, onSegments) {
   const seen=new Set(), intervals=[], totals=new Map();
   for (const event of events) {
     const {attemptId,activeSeconds,occurredAt,spansV1}=event;
@@ -71,6 +71,8 @@ export function credited(events, onInterval) {
   }
   intervals.sort((a,b)=>a.start-b.start || a.end-b.end ||
     (a.event.attemptId<b.event.attemptId ? -1 : 1));
+  // O planejamento precisa comparar todas as referências antes do desempate por ID.
+  onSegments?.(intervals);
   let until=-Infinity;
   for (const {event,start,end} of intervals) {
     // Expor ao planejamento apenas a parcela ainda não creditada.
