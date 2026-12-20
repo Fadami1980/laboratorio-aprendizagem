@@ -19,7 +19,7 @@ export function setupPlanner(core, manifest, perform, launch) {
     const topics=[...new Set(rows.flatMap(g=>g.contentIds))].map(contentId=>({contentId}));
     const plan=planFor(core,topics,rows,manifest.disciplineId,now);
     el('budget').textContent = 'Plano usado hoje · '+time(plan.planned)+
-      ' · Saldo semanal · '+time(plan.weeklyLeft);
+      ' · Saldo semanal · '+time(plan.weeklyLeft)+(plan.weeklyNotice?' · '+plan.weeklyNotice:'');
     el('progress').textContent = plan.history.filter(h=>h.contentId===manifest.contentIds[0]).map(h =>
       'Soma · '+(h.completed ? 'Concluída' : 'Interrompida')+' · '+time(h.done)+' de '+(h.conflictingTargets ? 'metas em conflito · '+h.conflictingTargets.map(time).join(' / ') : time(h.target))
     ).join('\n');

@@ -5,6 +5,18 @@ const dateOf = instant => calendar.format(new Date(instant));
 const seconds = value => Math.round(value * 100) / 100;
 const pair = r => JSON.stringify([r.disciplineId, r.contentId]);
 
+// Primeiro milissegundo de uma data civil, respeitando o fuso do calendário.
+// Só é necessário localizar a fronteira quando um trecho a atravessa.
+function civilStart(day) {
+  let lo=Date.parse(day), hi=lo+86400000;
+  while(hi-lo>1) {
+    const mid=Math.floor((lo+hi)/2);
+    if(dateOf(mid)<day) lo=mid;
+    else hi=mid;
+  }
+  return hi;
+}
+
 export function buildPlan({now, immediate, weekly, disciplineId = null, mode = 'general',
   recommendations, activeIds, attempts = [], blocks = []}) {
   if (![immediate, weekly].every(n => Number.isFinite(n) && n >= 0) ||
@@ -28,30 +40,65 @@ export function buildPlan({now, immediate, weekly, disciplineId = null, mode = '
         .sort((a,b)=>a-b);
     }
   }
-  // O tempo residual é só o da questão interrompida, nunca o total da sessão.
-  function account(id, day, duration) {
-    if (day >= monday && day <= date) used += duration;
-    const block = sessions.get(id);
-    if (block?.date === date) {
-      progress.get(pair(block)).done += duration;
-      planned += duration;
+  // Progresso pertence à tarefa. A semana é calculada separadamente,
+  // depois da união dos intervalos, sem modificar os eventos.
+  let total=0, unassigned=0, estimated=false;
+  function progressOf(id,duration) {
+    total+=duration;
+    const block=sessions.get(id);
+    if (block?.date===date) {
+      progress.get(pair(block)).done+=duration;
+      planned+=duration;
     }
+  }
+  function byDay(day,duration,estimate=false) {
+    if (!duration) return;
+    if (!day) unassigned+=duration;
+    else if (day>=monday && day<=date) {
+      used+=duration;
+      if (estimate) estimated=true;
+    }
+  }
+  const reliable=e=>e.attemptId && e.spansV1 && Number.isFinite(e.clockErrorMs) && !e.legacy;
+  function byInterval(e,start,end) {
+    if (!reliable(e)) return;
+    const first=dateOf(start), last=dateOf(end-1);
+    if (last<monday || first>date) {
+      if (dateOf(end-1+e.clockErrorMs)>=monday && dateOf(start-e.clockErrorMs)<=date) estimated=true;
+      return;
+    }
+    if (first<monday) start=civilStart(monday);
+    if (last>date) end=civilStart(new Date(Date.parse(date)+86400000).toISOString().slice(0,10));
+    used+=(end-start)/1000;
+    if (dateOf(start-e.clockErrorMs)<monday || dateOf(end-1+e.clockErrorMs)>date) estimated=true;
   }
   const timed=[...attempts];
   for (const block of sessions.values()) {
     const residual=residualEvent(block);
     if (residual) timed.push(residual);
-    else account(block.sessionId,block.date,block.residual ?? 0);
+    else if (block.residual) {
+      progressOf(block.sessionId,block.residual);
+      byDay(block.date,block.residual,true);
+    }
   }
-  for (const [e,duration] of credited(timed)) {
-    account(e.sessionId, e.blockDay ?? e.legacy?.original?.day ?? dateOf(e.occurredAt), duration);
+  for (const [e,duration] of credited(timed,byInterval)) {
+    progressOf(e.sessionId,duration);
+    if (reliable(e)) continue;
+    // Se o horário foi projetado, a data do bloco é a referência do plano.
+    // Treino livre sem referência civil fica separado de qualquer semana.
+    const legacy=e.legacy?.original?.day;
+    const blockDay=sessions.get(e.sessionId)?.date;
+    const oldDate=e.clockErrorMs===undefined && Number.isFinite(Date.parse(e.occurredAt))
+      ? dateOf(e.occurredAt) : null;
+    byDay(legacy ?? blockDay ?? oldDate,duration,!legacy);
   }
   const weeklyLeft = seconds(Math.max(0, weekly*60-used));
   let left = Math.max(0, Math.min(weeklyLeft, seconds(immediate*60-planned)));
   const tasks = [];
   const history = [...progress.values()].map(b => ({...b, done:seconds(b.done),
     completed:seconds(b.done) >= (b.conflictingTargets?.[0] ?? b.target)}));
-  const result = {date, tasks, history, weeklyLeft, used:seconds(used), planned:seconds(planned)};
+  const result = {date, tasks, history, weeklyLeft, used:seconds(used), planned:seconds(planned),
+    total:seconds(total),unassigned:seconds(unassigned),estimated};
   if (mode === 'free') return result;
   // Heurística provisória: urgência informada, desempate pela ordem de entrada.
   // Um bloco por conteúdo no dia. Não repetir para preencher o orçamento.

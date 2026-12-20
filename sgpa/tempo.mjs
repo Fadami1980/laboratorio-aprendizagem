@@ -47,7 +47,7 @@ export function validSpans(event) {
 }
 
 // Cada trecho recebe crédito uma vez, sem alterar o diário.
-export function credited(events) {
+export function credited(events, onInterval) {
   const seen=new Set(), intervals=[], totals=new Map();
   for (const event of events) {
     const {attemptId,activeSeconds,occurredAt,spansV1}=event;
@@ -73,7 +73,12 @@ export function credited(events) {
     (a.event.attemptId<b.event.attemptId ? -1 : 1));
   let until=-Infinity;
   for (const {event,start,end} of intervals) {
-    totals.set(event,totals.get(event)+Math.max(0,end-Math.max(start,until)));
+    // Expor ao planejamento apenas a parcela ainda não creditada.
+    const from=Math.max(start,until);
+    if (end>from) {
+      totals.set(event,totals.get(event)+(end-from));
+      onInterval?.(event,from,end);
+    }
     until=Math.max(until,end);
   }
   return [...totals].map(([e,ms])=>[e,ms/1000]);
@@ -97,7 +102,7 @@ export function residualEvent(block) {
 
 // Adaptador para questões de blocos planejados. O jogo identifica a questão
 // e mede atividade. O núcleo mantém um único rascunho até registrar a resposta.
-export function questionRecovery(context, report) {
+export function questionRecovery(context, report, closeVisible) {
   // A fronteira vem do diário, não do tempo de vida da página ou do jogo.
   // Só projetar trechos futuros. Nunca deslocar uma evidência já medida.
   let projected=null;
@@ -127,7 +132,15 @@ export function questionRecovery(context, report) {
     await core.checkpoint(session.sessionId,{exerciseId,helpUsed,timing:timer.evidence(performance.now())});
   }
   const flush=()=>save().catch(error=>report('Tempo não confirmado. '+error.message));
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) flush();});
+  let visible=!document.hidden;
+  document.addEventListener('visibilitychange',()=>{
+    // O evento já chega com hidden=true. Fechar o trecho antes do checkpoint.
+    if (visible && document.hidden) {
+      closeVisible?.();
+      flush();
+    }
+    visible=!document.hidden;
+  });
   window.addEventListener('pagehide',flush);
   return {restore,resume,pause:()=>save(true),pulse:()=>{if(!document.hidden) flush();}};
 }

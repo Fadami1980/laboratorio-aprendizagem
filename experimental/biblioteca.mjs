@@ -23,7 +23,8 @@ function planner(core,topics,rows) {
   const active = rows.filter(r=>r.state==='ativo');
   const {availability}=core.planning();
   const discipline=topics.find(t=>t.discipline===el('discipline').value)?.disciplineId ?? active[0]?.disciplineId;
-  const {tasks}=planFor(core,topics,rows,discipline);
+  const {tasks,weeklyNotice}=planFor(core,topics,rows,discipline);
+  if(weeklyNotice) add(panel,'p',weeklyNotice);
   for (const task of tasks) {
     const row = active.find(r=>r.gameId===task.gameId);
     const c = topics.find(c=>c.contentId===task.contentId);

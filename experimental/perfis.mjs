@@ -20,6 +20,11 @@ export function planFor(core,topics,rows,disciplineId,now=new Date()) {
     .map(r=>({...r,gameIds:r.gameIds.filter(id=>active.some(g=>
       g.gameId===id && g.evaluationProfile===r.profileVersion)),
       reason:r.sampleSize?r.reason:'Não avaliado neste jogo. '+r.reason}));
-  return buildPlan({...settings,now,disciplineId,recommendations,attempts,blocks,
+  const plan=buildPlan({...settings,now,disciplineId,recommendations,attempts,blocks,
     activeIds:active.map(r=>r.gameId)});
+  const notes=[];
+  if(plan.unassigned) notes.push(plan.unassigned.toLocaleString('pt-BR')+' s no histórico sem semana determinada');
+  if(plan.estimated) notes.push('atribuição semanal estimada');
+  if(notes.length) plan.weeklyNotice='Saldo provisório · '+notes.join(' · ')+'.';
+  return plan;
 }

@@ -55,8 +55,9 @@ export function practice({profile,name,explain,render,hint,localOnly=false,asses
     }
     const box=el('tasks');
     box.replaceChildren();
-    const {tasks,history:progress,weeklyLeft}=plan();
+    const {tasks,history:progress,weeklyLeft,weeklyNotice}=plan();
     add(box,'small','Saldo semanal · '+(weeklyLeft/60).toLocaleString('pt-BR',{maximumFractionDigits:2})+' min');
+    if(weeklyNotice) add(box,'p',weeklyNotice);
     const available=tasks.filter(t=>t.gameId===gameId);
     for(const h of progress.filter(h=>h.disciplineId===disciplineId))
       add(box,'p',labels[h.contentId]+' · '+(h.completed?'Concluída':'Interrompida')+' · '+h.done+' s');
@@ -73,9 +74,9 @@ export function practice({profile,name,explain,render,hint,localOnly=false,asses
     }
     if(!available.length) add(box,'p',active?'Sem tarefa de '+name+' no plano atual.':'Ative o jogo para receber tarefas.');
   }
-  function tick() {
+  function tick(closing=false) {
     const now=performance.now();
-    if(session?.state==='ativa' && !busy && !answered && !document.hidden && timer) {
+    if(session?.state==='ativa' && !busy && !answered && (closing || !document.hidden) && timer) {
       const from=Math.max(last,now-1250);
       const left=limit==null?Infinity:Math.max(0,limit-used-timer.elapsed())*1000;
       timer.add(from,Math.min(now,from+left));
@@ -85,7 +86,7 @@ export function practice({profile,name,explain,render,hint,localOnly=false,asses
       (timer.uncertainty(now)==null?'incerto':'estimado');
   }
   const recovery=questionRecovery(
-    ()=>({core,session,planned:limit,busy,answered,timer,exerciseId:item?.exerciseId,helpUsed:help}),status);
+    ()=>({core,session,planned:limit,busy,answered,timer,exerciseId:item?.exerciseId,helpUsed:help}),status,()=>tick(true));
   const expired=()=>limit!=null && used+timer.elapsed()>=limit-1e-8;
   setInterval(()=>{
     tick();

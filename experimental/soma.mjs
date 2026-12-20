@@ -17,15 +17,15 @@ let timer, core, session, question, busy = false, elapsed = 0, total = 0, last, 
 const history = () => somaHistory(core.byContent(contentId), gameId);
 const recovery=questionRecovery(
   ()=>({core,session,planned:limit,busy,timer,exerciseId:question?.id}),
-  message=>{el('status').textContent=message;});
-function running() {
-  return session?.state === 'ativa' && !busy && !document.hidden;
+  message=>{el('status').textContent=message;},()=>tick(true));
+function running(closing=false) {
+  return session?.state === 'ativa' && !busy && (closing || !document.hidden);
 }
 function resetClock() { last = action = performance.now(); }
-function tick() {
+function tick(closing=false) {
   if (!session) return;
   const now = performance.now();
-  if (running() && now-action < 60000 && timer) {
+  if (running(closing) && now-action < 60000 && timer) {
     const from=Math.max(last,now-1250);
     const remaining=limit ? Math.max(0,limit-total-elapsed)*1000 : Infinity;
     timer.add(from,Math.min(now,from+remaining));
