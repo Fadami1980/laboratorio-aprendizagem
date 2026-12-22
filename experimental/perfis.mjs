@@ -12,9 +12,7 @@ export function planFor(core,topics,rows,disciplineId,now=new Date()) {
   const {blocks,availability}=core.planning();
   const settings=availability ?? {mode:'general',immediate:15,weekly:420};
   const attempts=topics.flatMap(c=>core.byContent(c.contentId));
-  // Registro exclusivo do laboratório anônimo. Perfis de conta expõem a fila.
-  const profiles=[math,portuguese,logic];
-  if (!('outbox' in core)) profiles.push(constitutional,administrative,computing,maps);
+  const profiles=[math,portuguese,logic,constitutional,administrative,computing,maps];
   const recommendations=profiles.flatMap(profile=>
     profile.recommend(profile.summarizeProgress(attempts,now),active))
     .map(r=>({...r,gameIds:r.gameIds.filter(id=>active.some(g=>

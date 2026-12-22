@@ -8,7 +8,7 @@ const hints={
   'dc.internacional':'Observe o que orienta a atuação brasileira perante outros povos e Estados.'
 };
 practice({
-  profile,name:'Direito Constitucional',localOnly:true,explain:{},
+  profile,name:'Direito Constitucional',explain:{},
   hint:item=>hints[item.contentId],
   render({el,item,add,locked}) {
     const box=el('choices');

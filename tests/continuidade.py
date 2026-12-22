@@ -82,8 +82,36 @@ def scenario(p, filename, selector):
             page.context.close()
 
 
+def incompatible(p):
+    # E52-01. Mesmo catálogo e HTML adulterados não autorizam reutilizar o avaliador.
+    with tempfile.TemporaryDirectory() as folder:
+        page=launch(p,folder)
+        original=assets[index]
+        for name in ['constitucional','administrativo','informatica','mapas']:
+            filename='treino-'+name+'.html'
+            location=base+filename
+            html=assets[location]
+            try:
+                for key in ['gameId','evaluationProfile']:
+                    catalog=json.loads(original)
+                    m=next(r['manifest'] for r in catalog['games'] if r['file']==filename)
+                    prior=m[key]
+                    m[key]='outro.'+prior
+                    assets[index]=json.dumps(catalog).encode()
+                    assets[location]=html.replace(prior.encode(),m[key].encode())
+                    page.goto(location)
+                    expect(page.locator('#status')).to_contain_text('Manifesto incompatível')
+                    expect(page.locator('#menu')).to_be_hidden()
+                    assert not any(r['action']=='record' for r in journal(page))
+            finally:
+                assets[index],assets[location]=original,html
+        page.context.close()
+        print('E52-01 · quatro perfis recusaram ID e avaliador incompatíveis')
+
+
 if __name__=='__main__':
     with sync_playwright() as p:
         scenario(p,'soma.html',None)
         scenario(p,'treino-silabas.html','#choices button:nth-child(3)')
         scenario(p,'treino-proposicoes.html','#choices button:first-of-type')
+        incompatible(p)

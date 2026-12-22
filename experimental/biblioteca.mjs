@@ -1,6 +1,3 @@
-import {profile as maps} from '../sgpa/mapas.mjs';
-import {gameId as localComputing} from '../sgpa/informatica.mjs';
-import {gameId as localActs} from '../sgpa/administrativo.mjs';
 import { loadCatalog, inventory, coverage, search } from '../sgpa/catalogo.mjs';
 import { workspace } from './conta.mjs';
 import {planFor} from './perfis.mjs';
@@ -36,7 +33,7 @@ function planner(core,topics,rows) {
   const gaps = topics.filter(c=>c.alternative);
   add(panel,'p',gaps.length+' conteúdos sem jogo ativo. Consulte as alternativas no currículo.');
   if (gaps.length) add(panel,'p',gaps[0].content+' · '+gaps[0].alternative);
-  add(panel,'small','Recomendações experimentais de Matemática, Português e Raciocínio Lógico. No modo disciplina, escolha a disciplina no filtro.').style.color='inherit';
+  add(panel,'small','Recomendações experimentais das disciplinas ativas. No modo disciplina, escolha a disciplina no filtro.').style.color='inherit';
 }
 
 async function init() {
@@ -57,7 +54,7 @@ async function init() {
   const topic=[...data.contents.values()].find(c=>c.disciplineId===selected);
   if (topic) filters.discipline.value=topic.discipline;
   function draw() {
-    const rows = inventory(data,core).filter(r=>!('outbox' in core)||(r.gameId!==localActs&&r.gameId!==localComputing&&r.gameId!==maps.gameId));
+    const rows = inventory(data,core);
     const topics = coverage(data.contents,rows);
     const f = Object.fromEntries(Object.entries(filters).map(([key,input])=>[key,input.value]));
     const hits = search(rows,f);

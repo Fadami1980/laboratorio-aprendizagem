@@ -120,7 +120,8 @@ export function selectExercise(summary,target=null) {
 }
 export function recommend(summary,providers) {
   return summary.topics.flatMap(t=>{
-    const game=providers.find(g=>g.gameId===gameId&&g.state==='ativo'&&g.disciplineId===disciplineId
+    const game=providers.find(g=>g.evaluationProfile===settings.profileVersion &&
+      g.gameId===gameId&&g.state==='ativo'&&g.disciplineId===disciplineId
       &&g.contentIds.includes(t.contentId)&&g.capabilities.includes('directed'));
     if(!game||t.items.every(i=>i.state==='acquired')) return [];
     const sampleSize=t.accumulated.count;

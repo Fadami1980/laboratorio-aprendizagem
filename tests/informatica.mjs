@@ -99,12 +99,14 @@ for(const target of [null,...manifest.contentIds]) test('Variedade após esgotam
   assert.equal(new Set(tail.map(e=>e.exerciseId)).size,eligible.length);
   assert.ok(tail.filter(e=>e.result==='incorrect').length>=39);
 });
-test('P05 · plano de seis disciplinas, ativação e exclusão em conta',()=>{
+test('P05 · plano de seis disciplinas, ativação e paridade em conta',()=>{
   const local={planning:()=>({blocks:[],availability:{mode:'general',weekly:120,immediate:120}}),byContent:()=>[]};
   const plan=(core,rows)=>planFor(core,read('curriculo').contents,rows,null,new Date(now)).tasks;
   const five=games.filter(g=>g!==manifest),account={...local,outbox:()=>({})};
-  assert.deepEqual(plan(account,games),plan(account,five));
-  assert.ok(!plan(account,games).some(t=>t.gameId===info.gameId));
+  assert.deepEqual(plan(account,games),plan(local,games));
+  assert.deepEqual(plan(account,games.map(g=>g===manifest?{...g,state:'arquivado'}:g)),
+    plan(account,games.filter(g=>g!==manifest)));
+  assert.ok(plan(account,games).some(t=>t.gameId===info.gameId));
   assert.deepEqual(plan(local,games.map(g=>g===manifest?{...g,state:'inativo'}:g)),plan(local,five));
   const tasks=plan(local,games);
   assert.deepEqual(tasks.filter(t=>t.gameId!==info.gameId),plan(local,five));

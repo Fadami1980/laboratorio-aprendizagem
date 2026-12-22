@@ -58,7 +58,7 @@ function draw(box,{a,b,steps,unit,ratio,sites}) {
   });
 }
 
-practice({profile,name:'Cartografia',localOnly:true,explain:{},hint:item=>item.hint,
+practice({profile,name:'Cartografia',explain:{},hint:item=>item.hint,
   render({el,item,add,locked}) {
     el('prompt').textContent=profile.labels[item.contentId];
     el('word').textContent=item.figure.steps?'Compare o trecho com a barra. A tela não está em tamanho real.':

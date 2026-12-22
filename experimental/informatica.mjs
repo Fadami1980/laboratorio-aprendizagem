@@ -9,7 +9,7 @@ const hints={
   'info.protecao':'Distinga recuperar dados, ocultar o conteúdo e verificar a identidade com fatores diferentes.'
 };
 practice({
-  profile,name:'Informática',localOnly:true,
+  profile,name:'Informática',
   explain:Object.fromEntries(Object.entries(terms).map(([id,[name]])=>['info.'+id,'Par incorreto · '+name])),
   hint:item=>hints[item.contentId],
   render({el,item,add}) {

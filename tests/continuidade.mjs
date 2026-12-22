@@ -169,3 +169,18 @@ test('C05 · as quatro operações mantêm as chaves compartilhadas na migraçã
   assert.equal(math.summarizeProgress(rows,now).attempts,2);
   assert.equal(math.summarizeProgress(rows,now,'independente').attempts,0);
 });
+
+for(const profile of profiles) test('Conta · avaliador e planejamento · '+profile.gameId,()=>{
+  const manifest=games.find(g=>g.gameId===profile.gameId);
+  const game=active(manifest);
+  const core={outbox:()=>({}),planning:()=>({blocks:[]}),byContent:()=>[]};
+  const summary=profile.summarizeProgress([],now);
+  const wrong={...game,evaluationProfile:'incompativel.v1'};
+  assert.deepEqual(profile.recommend(summary,[wrong]),[]);
+  assert.deepEqual(planFor(core,topics,[wrong],null,now).tasks,[]);
+  const tasks=planFor(core,topics,[game],null,now).tasks;
+  assert.ok(tasks.length);
+  assert.equal(new Set(tasks.map(t=>t.contentId)).size,tasks.length);
+  assert.ok(tasks.every(t=>t.gameId===game.gameId && game.contentIds.includes(t.contentId)));
+  assert.deepEqual(planFor(core,topics,[{...game,state:'arquivado'}],null,now).tasks,[]);
+});

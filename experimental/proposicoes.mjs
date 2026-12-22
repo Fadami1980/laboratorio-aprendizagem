@@ -3,7 +3,7 @@ import * as profile from '../sgpa/logica.mjs';
 
 const truth=v=>v?'V':'F';
 practice({
-  profile,name:'Raciocínio Lógico',localOnly:true,
+  profile,name:'Raciocínio Lógico',
   assess:(rows,gameId)=>profile.summarizeProgress(rows,new Date(),gameId),
   explain:{valor:'Valor incorreto',estrutura:'Estrutura diferente da solicitada',reconhecimento:'Classificação incorreta'},
   hint:item=>item.form?'¬ inverte. ∧ exige ambos. ∨ aceita ao menos um. → exclui V seguido de F. ↔ compara igualdade.':

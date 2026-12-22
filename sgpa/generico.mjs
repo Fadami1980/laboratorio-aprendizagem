@@ -7,6 +7,7 @@ function measure(rows) {
 
 // Perfil básico para itens objetivos com partes de mesmo peso.
 export function genericProfile({disciplineId,gameId,labels,editions,reviewHours=24,retryEvery=3}) {
+  const profileVersion='generico.v1';
   const bank=editions.filter(i=>i.active);
   const index=new Map(bank.map(i=>[i.exerciseId,i]));
   if(index.size!==bank.length||bank.some(i=>!labels[i.contentId]||!i.parts.length||
@@ -54,16 +55,17 @@ export function genericProfile({disciplineId,gameId,labels,editions,reviewHours=
   }
   function recommend(summary,providers) {
     return summary.topics.flatMap(t=>{
-      const g=providers.find(p=>p.gameId===gameId&&p.disciplineId===disciplineId&&p.state==='ativo'&&
+      const g=providers.find(p=>p.evaluationProfile===profileVersion &&
+      p.gameId===gameId&&p.disciplineId===disciplineId&&p.state==='ativo'&&
         p.contentIds.includes(t.contentId)&&p.capabilities.includes('directed'));
       if(!g||t.items.every(i=>i.state==='done')) return [];
       const sampleSize=t.accumulated.count;
-      return [{disciplineId,contentId:t.contentId,profileVersion:'generico.v1',sampleSize,
+      return [{disciplineId,contentId:t.contentId,profileVersion,sampleSize,
         confidence:sampleSize?'low':'unknown',type:t.retry?'relearning':t.due?'review':'acquisition',
         reason:t.retry?'Retomar itens sem acerto integral autônomo.':t.due?'Revisar após '+reviewHours+' h.':'Explorar itens inéditos.',
         urgency:(t.retry+t.due)/t.items.length,minutesMin:1,minutesSuggested:g.estimatedMinutes,
         minutesMax:g.estimatedMinutes,gameIds:[gameId]}];
     });
   }
-  return {kind:'genérico',disciplineId,gameId,labels,bank,evaluate,summarizeProgress,selectExercise,recommend};
+  return {kind:'genérico',profileVersion,disciplineId,gameId,labels,bank,evaluate,summarizeProgress,selectExercise,recommend};
 }

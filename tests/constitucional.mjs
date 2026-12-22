@@ -108,14 +108,16 @@ for(const target of [null,...manifest.contentIds]) test('Variedade e retomada ·
   assert.equal(new Set(tail.map(e=>e.exerciseId)).size,eligible.length);
   assert.ok(tail.filter(e=>e.result==='incorrect').length>=29);
 });
-test('Plano local, desativação e conta sem indicação jurídica',()=>{
+test('Plano local, desativação e conta com indicação jurídica',()=>{
   // Conservar o cenário e orçamento originais de quatro disciplinas.
   const originalGames=games.filter(g=>!['direito_administrativo','informatica','cartografia'].includes(g.disciplineId));
   assert.equal(originalGames.length,4);
   const local={planning:()=>({blocks:[],availability:{mode:'general',weekly:120,immediate:60}}),byContent:()=>[]};
   const plan=(core,rows)=>planFor(core,read('curriculo').contents,rows,null,new Date(now)).tasks;
   const three=plan(local,originalGames.filter(g=>g!==manifest));
-  assert.deepEqual(plan({...local,outbox:()=>({})},originalGames),three);
+  const account={...local,outbox:()=>({})};
+  assert.deepEqual(plan(account,originalGames),plan(local,originalGames));
+  assert.deepEqual(plan(account,originalGames.map(g=>g===manifest?{...g,state:'arquivado'}:g)),three);
   assert.deepEqual(plan(local,originalGames.map(g=>g===manifest?{...g,state:'inativo'}:g)),three);
   assert.equal(plan(local,originalGames).filter(t=>t.gameId===dc.gameId).length,4);
 });

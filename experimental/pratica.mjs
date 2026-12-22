@@ -192,7 +192,10 @@ export function practice({profile,name,explain,render,hint,localOnly=false,asses
     core=await workspace(redraw,gameId,localOnly);
     data=await loadCatalog(core);
     const entry=data.valid.find(r=>r.manifest.gameId===gameId);
-    if (!entry||JSON.stringify(entry.manifest)!==JSON.stringify(manifest)||core.gameStatus(gameId)==='incompatível') {
+    // Apenas perfis com avaliação parametrizada aceitam outro identificador.
+    const expected=profile.settings?.profileVersion ?? profile.profileVersion;
+    if ((!assess && profile.gameId!==gameId) || manifest.evaluationProfile!==expected ||
+        !entry||JSON.stringify(entry.manifest)!==JSON.stringify(manifest)||core.gameStatus(gameId)==='incompatível') {
       status('Manifesto incompatível. Confira a biblioteca.');data=null;return;
     }
     const current=core.openSession(gameId);

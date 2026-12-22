@@ -3,7 +3,7 @@ import * as profile from '../sgpa/administrativo.mjs';
 
 const {axes}=profile;
 practice({
-  profile,name:'Direito Administrativo',localOnly:true,
+  profile,name:'Direito Administrativo',
   explain:Object.fromEntries(Object.entries(axes).map(([id,axis])=>['da.'+id,'Erros em '+axis.title.toLowerCase()])),
   hint:item=>item.criteria.map(k=>axes[k].hint).join(' '),
   render({el,item,add,locked}) {
