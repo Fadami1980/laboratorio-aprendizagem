@@ -121,7 +121,12 @@ def main():
                 'Versão anterior divergente')
         print('Cópia idêntica à referência externa. Uso experimental apenas.')
         return
-    require(args.modo != 'producao', 'Produção bloqueada: adaptador e autenticação oficiais ausentes')
+    # Não há opção de contorno. A futura autorização valerá para um único hash.
+    require(args.modo != 'producao',
+            'Produção bloqueada. Exigências para o mesmo SHA-256: '
+            'E70.30-01 dependências funcionais, E70.30-02 avaliadores compatíveis, '
+            'revisão da lista permitida, teste funcional do pacote final, '
+            'validação de autenticação e regras oficiais e autorização do proprietário.')
     files = sources(ROOT, (HERE/'permitidos.sha256').read_text().splitlines())
     data = archive(prepare(files))
     name = 'sgpa-experimental-'+digest(data)+'.zip'

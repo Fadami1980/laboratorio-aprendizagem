@@ -53,12 +53,23 @@ class Pacote(unittest.TestCase):
             with self.assertRaises(ValueError):
                 g.prepare({**self.inputs, g.BIB:self.inputs[g.BIB]+suffix})
 
+    def test_avaliador(self):
+        path = 'experimental/treino-silabas.html'
+        wrong = self.inputs[path].replace('port.segmentacao.v1', 'port.incompativel.v1')
+        self.assertNotEqual(wrong, self.inputs[path])
+        with self.assertRaises(subprocess.CalledProcessError):
+            g.prepare({**self.inputs, path:wrong})
+
     def test_versao(self):
         def run(mode, path, *args):
             return subprocess.run([sys.executable,'-B',g.HERE/'gerar.py',mode,path,*args],
                                   capture_output=True).returncode
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertNotEqual(run('producao', tmp), 0)
+            blocked = subprocess.run([sys.executable,'-B',g.HERE/'gerar.py','producao',tmp],
+                                     capture_output=True, text=True)
+            self.assertNotEqual(blocked.returncode, 0)
+            for gate in ['E70.30-01','E70.30-02','lista permitida','pacote final']:
+                self.assertIn(gate, blocked.stderr)
             self.assertFalse(list(Path(tmp).iterdir()))
             self.assertEqual(run('experimental', tmp), 0)
             package, = Path(tmp).iterdir()
@@ -102,6 +113,8 @@ class Pacote(unittest.TestCase):
                     button = page.locator('#activate')
                     button.tap(timeout=4000) if mobile else button.click(timeout=4000)
                     expect(page.locator('#free')).to_be_visible()
+                    page.click('#free',timeout=4000)
+                    expect(page.locator('#exercise')).to_be_visible()
                 page.context.close()
             browser.close()
         self.assertEqual(errors, [])

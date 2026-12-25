@@ -30,3 +30,18 @@ const {catalog} = validator.namespace;
 const {errors, valid} = catalog(index, JSON.parse(files['experimental/curriculo.json']));
 assert.deepEqual(errors, []);
 assert(valid.length && valid.every(row => row.manifest.gameId !== 'mat.lab.soma'));
+
+// E70.30-02. Conferir o perfil realmente importado pela entrada de cada jogo.
+for (const {file,manifest} of valid) {
+  const entry = entries['experimental/'+file];
+  const ui = modules.get(new URL(entry,'https://local.invalid/experimental/').href);
+  const profiles = ui.dependencySpecifiers.filter(path=>path.startsWith('../sgpa/'));
+  assert.equal(profiles.length, 1, file);
+  const module = modules.get(new URL(profiles[0],ui.identifier).href);
+  await module.evaluate();
+  const profile = module.namespace.profile ?? module.namespace;
+  assert.equal(profile.gameId,manifest.gameId,file);
+  assert.equal(profile.settings?.profileVersion ?? profile.profileVersion,manifest.evaluationProfile,file);
+  for (const fn of ['evaluate','recommend','summarizeProgress','selectExercise'])
+    assert.equal(typeof profile[fn],'function',file+' '+fn);
+}

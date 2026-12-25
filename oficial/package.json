@@ -1,0 +1,8 @@
+{
+  "name": "sgpa-oficial", "private": true,
+  "dependencies": {
+    "@firebase/app": "0.16.8",
+    "@firebase/auth": "1.13.13",
+    "esbuild": "0.28.2"
+  }
+}
