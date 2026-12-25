@@ -1,0 +1,32 @@
+// Node 24. Vincula sem executar os módulos de interface.
+import {SourceTextModule} from 'node:vm';
+import {readFileSync} from 'node:fs';
+import {strict as assert} from 'node:assert';
+
+
+const {files, entries} = JSON.parse(readFileSync(0, 'utf8'));
+const index = JSON.parse(files['experimental/catalogo.json']);
+const modules = new Map();
+function resolve(specifier, parent) {
+  assert(/^[.\w/-]+\.mjs$/.test(specifier));
+  const id = new URL(specifier, parent.identifier).href;
+  const path = new URL(id).pathname.slice(1);
+  assert(Object.hasOwn(files, path), 'Dependência ausente: '+path);
+  if (!modules.has(id)) modules.set(id, new SourceTextModule(files[path], {identifier:id}));
+  return modules.get(id);
+}
+for (const [page, entry] of Object.entries(entries)) {
+  const root = resolve(entry, {identifier:'https://local.invalid/'+page});
+  if (root.status === 'unlinked') await root.link(resolve);
+}
+for (const path of Object.keys(files).filter(p => p.endsWith('.mjs'))) {
+  assert(modules.has('https://local.invalid/'+path), 'Módulo sem uso: '+path);
+}
+
+// Avaliar apenas o validador e suas dependências na cópia conferida.
+const validator = modules.get('https://local.invalid/sgpa/catalogo.mjs');
+await validator.evaluate();
+const {catalog} = validator.namespace;
+const {errors, valid} = catalog(index, JSON.parse(files['experimental/curriculo.json']));
+assert.deepEqual(errors, []);
+assert(valid.length && valid.every(row => row.manifest.gameId !== 'mat.lab.soma'));
