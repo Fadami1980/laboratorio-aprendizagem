@@ -10,7 +10,7 @@ def replace(text, before, after):
     return text.replace(before, after)
 
 
-def assemble(project, owner, bundle):
+def assemble(project, owner, email, bundle):
     g.require(project == 'demo-sgpa-oficial', 'Somente emulação')
     base = g.sources(g.ROOT, (g.HERE/'permitidos.sha256').read_text().splitlines())
     files = g.prepare(base)
@@ -33,7 +33,7 @@ def assemble(project, owner, bundle):
     files['sgpa/sdk.mjs'] = bundle(extras)
     config = dict(projectId=project,authDomain=project+'.firebaseapp.com',apiKey='demo')
     files['sgpa/config.mjs'] = ('export const config='+json.dumps(config)+
-                                ',owner='+json.dumps(owner)+';')
+                                ',owner='+json.dumps(owner)+',authorizedEmail='+json.dumps(email)+';')
     del files['sgpa/bloqueado.mjs']
     path = 'sgpa/persistencia.mjs'
     code = replace(base[path], g.IMPORT,

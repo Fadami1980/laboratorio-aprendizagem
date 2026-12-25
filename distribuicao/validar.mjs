@@ -45,3 +45,16 @@ for (const {file,manifest} of valid) {
   for (const fn of ['evaluate','recommend','summarizeProgress','selectExercise'])
     assert.equal(typeof profile[fn],'function',file+' '+fn);
 }
+
+// E70.30-01. Imports de namespace podem vincular mesmo com um módulo vazio.
+// Executar o planejamento real sem ativar a Soma nem usar históricos.
+const planner = modules.get('https://local.invalid/experimental/perfis.mjs');
+await planner.evaluate();
+const empty = {planning:()=>({blocks:[]}), byContent:()=>[]};
+const topics = JSON.parse(files['experimental/curriculo.json']).contents;
+const now = new Date('2026-01-05T12:00:00Z');
+for (const {manifest} of valid) {
+  const plan = planner.namespace.planFor(empty,topics,[{...manifest,state:'ativo'}],
+    manifest.disciplineId,now);
+  assert(plan.tasks.some(task=>task.gameId===manifest.gameId),manifest.gameId);
+}

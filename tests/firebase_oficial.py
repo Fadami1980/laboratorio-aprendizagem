@@ -70,6 +70,7 @@ def security(user, email):
     assert read(user,write=True)==200
     assert read(user,other['localId'])==403
     print('Regras e isolamento OK',flush=True)
+    return lambda allowed: install(uid,email if allowed else 'revogado@example.invalid')
 
 
 def bundle(email,extras):
@@ -80,6 +81,8 @@ def bundle(email,extras):
         export function initializeAuth(app,opts){
           const auth=init(app,opts);
           connectAuthEmulator(auth,'http://127.0.0.1:19099',{disableWarnings:true});
+          window.switchTestAccount=()=>signInWithCredential(auth,
+            GoogleAuthProvider.credential(JSON.stringify({sub:'other',email:'other@example.invalid',email_verified:true})));
           return auth;
         }
         export function signInWithPopup(auth){
@@ -94,7 +97,7 @@ def bundle(email,extras):
         return subprocess.check_output(cmd,input=source,cwd=tmp,text=True)
 
 
-async def exercise(files):
+async def exercise(files, authorize):
     errors=[]
     refresh=[]
     async def serve(route):
@@ -161,6 +164,22 @@ async def exercise(files):
             await expect(a.locator('#network')).to_contain_text('pendente')
             await a.click('#pause')
             await expect(a.locator('#pause')).to_have_text('Retomar')
+            if index==1:
+                # Uma tentativa legítima continua pendente durante a revogação.
+                authorize(False)
+                await a.context.set_offline(False)
+                await expect(a.get_by_text('Verificar acesso novamente')).to_be_visible(timeout=15000)
+                await expect(a.locator('#practice')).to_be_hidden()
+                for address in [LIB,BASE+'experimental/'+row['file']]:
+                    await a.goto(address)
+                    await expect(a.locator('#login')).to_be_enabled()
+                    await expect(a.locator('#connected')).to_be_hidden()
+                    await expect(a.locator('#metrics article,#games [data-game]')).to_have_count(0)
+                await a.reload()
+                await expect(a.locator('#login')).to_be_enabled()
+                authorize(True)
+                await a.reload()
+                print('Revogação, acesso direto e restabelecimento OK',flush=True)
             await a.context.set_offline(False)
             await synced(a)
             await a.click('#send')
@@ -195,6 +214,48 @@ async def exercise(files):
           } finally {core.close()}
         }""")
         assert backup==['sgpa-ensaio-integrado-'+PROJECT,0],backup
+        await a.route(DB+'/**',unauthorized)
+        await a.click('#send')
+        await expect(a.get_by_text('Verificar acesso novamente')).to_be_visible()
+        await a.unroute(DB+'/**')
+        # O próprio SDK continua reconhecendo o titular. Só muda a referência
+        # independente do pacote, mantendo as regras do servidor permissivas ao titular.
+        original=files['sgpa/config.mjs']
+        files['sgpa/config.mjs']=original.split(',authorizedEmail=')[0]+',authorizedEmail="divergente@example.invalid";'
+        await a.goto(LIB)
+        await expect(a.locator('#login')).to_be_enabled()
+        await expect(a.locator('#network')).to_contain_text('não autorizado')
+        await expect(a.locator('#games [data-game]')).to_have_count(0)
+        files['sgpa/config.mjs']=original
+        await a.goto(LIB)
+        await synced(a)
+        await a.context.set_offline(True)
+        await a.evaluate("""()=>{
+          const now=Date.now();
+          Date.now=()=>now+7200000;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        await expect(a.locator('#games [data-game]').first).to_be_hidden()
+        await a.context.set_offline(False)
+        await a.goto(LIB)
+        if await a.get_by_text('Verificar acesso novamente').count():
+            await a.reload()
+        await synced(a)
+        await a.evaluate('window.switchTestAccount()')
+        await expect(a.get_by_text('Verificar acesso novamente')).to_be_visible()
+        await a.reload()
+        await expect(a.locator('#login')).to_be_enabled()
+        await expect(a.locator('#games [data-game]')).to_have_count(0)
+        print('401 persistente, expiração e troca de conta OK',flush=True)
+        # Recusa explícita do refresh token pelo provedor (resposta simulada).
+        async def invalid_token(route):
+            await route.fulfill(status=400,json={'error':{'message':'TOKEN_EXPIRED'}},
+                                headers={'Access-Control-Allow-Origin':'*'})
+        await b.route('**/securetoken.googleapis.com/**',invalid_token)
+        await b.route(DB+'/**',unauthorized,times=1)
+        await b.click('#send')
+        await expect(b.get_by_text('Verificar acesso novamente')).to_be_visible()
+        await b.unroute('**/securetoken.googleapis.com/**')
         await b.click('#exit')
         await expect(b.locator('#login')).to_be_enabled()
         await expect(b.locator('#connected')).to_be_hidden()
@@ -208,9 +269,9 @@ async def exercise(files):
 if __name__=='__main__':
     email='titular'+uuid.uuid4().hex+'@example.invalid'
     account=login(email)
-    security(account,email)
-    files=assemble(PROJECT,account['localId'],lambda extras:bundle(email,extras))
+    authorize=security(account,email)
+    files=assemble(PROJECT,account['localId'],email,lambda extras:bundle(email,extras))
     assert 'sgpa/emulador.mjs' not in files and 'experimental/soma.html' not in files
     assert 'signup' not in files['experimental/conta.mjs']
     assert 'https://firestore.googleapis.com' not in files['sgpa/firebase.mjs']
-    asyncio.run(exercise(files))
+    asyncio.run(exercise(files,authorize))

@@ -53,6 +53,20 @@ class Pacote(unittest.TestCase):
             with self.assertRaises(ValueError):
                 g.prepare({**self.inputs, g.BIB:self.inputs[g.BIB]+suffix})
 
+    def test_matematica_vazia_com_hash_atualizado(self):
+        path = 'sgpa/matematica.mjs'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, text in self.inputs.items():
+                (root/name).parent.mkdir(exist_ok=True)
+                (root/name).write_bytes(text.encode())
+            (root/path).write_bytes(b'')
+            lines = [g.digest(b'')+'  '+path if line.endswith(path) else line for line in self.lines]
+            inputs = g.sources(root, lines)
+            self.assertEqual(inputs[path], '')
+            with self.assertRaises(subprocess.CalledProcessError):
+                g.prepare(inputs)
+
     def test_avaliador(self):
         path = 'experimental/treino-silabas.html'
         wrong = self.inputs[path].replace('port.segmentacao.v1', 'port.incompativel.v1')

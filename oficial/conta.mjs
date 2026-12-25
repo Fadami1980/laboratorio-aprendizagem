@@ -18,20 +18,33 @@ document.body.prepend(box);
 const el = id => box.querySelector('#'+id);
 const state = text => { el('network').textContent=text; };
 let core, leaving=false;
-function lock() {
+// Descarregar também cronômetros e callbacks do jogo. Nunca reapresentar
+// uma página congelada no cache de navegação antes de validar novamente.
+const notice='sgpa-bloqueio';
+function conceal() {
+  document.documentElement.style.display='none';
+  document.body.inert=true;
+}
+function lock(reason) {
   if (leaving) return;
   leaving=true;
+  conceal();
   core?.close();
-  document.body.replaceChildren();
-  location.reload();
+  try { if (reason) sessionStorage.setItem(notice,reason); }
+  finally { location.reload(); }
 }
 el('exit').onclick = async () => {
-  document.body.replaceChildren();
+  leaving=true;
+  conceal();
   core?.close();
-  try { await logout(); lock(); }
-  catch { document.body.textContent='Saída não confirmada. Feche a página e tente novamente.'; }
+  try { await logout(); location.reload(); }
+  catch {
+    sessionStorage.setItem(notice,'Saída não confirmada. Tente sair novamente.');
+    location.reload();
+  }
 };
-window.addEventListener('pageshow', event => { if (event.persisted) lock(); });
+window.addEventListener('pagehide', conceal);
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 function backupAction(id, operation) {
   el(id).onclick=async()=>{
@@ -48,11 +61,22 @@ export async function workspace(redraw,gameScope=null,localOnly=false) {
   if (localOnly) throw Error('Jogo indisponível');
   el('login').disabled=true;
   let identity;
+  const message=sessionStorage.getItem(notice);
+  sessionStorage.removeItem(notice);
+  if (message) {
+    state(message+' Dados locais preservados.');
+    const retry=document.createElement('button');
+    retry.textContent='Verificar acesso novamente';
+    retry.onclick=()=>location.reload();
+    box.append(retry);
+    el('exit').hidden=false;
+    return new Promise(()=>{});
+  }
   try { identity=await resume(); }
-  catch {
+  catch (error) {
     el('exit').hidden=false;
     el('login').disabled=false;
-    state('Autenticação necessária. Verifique a conexão.');
+    state(error.status===403 ? error.message : 'Conexão indisponível. Acesso não confirmado.');
     identity=await new Promise(resolve=>{
       el('login').onclick=async()=>{
         el('login').disabled=true;
@@ -63,9 +87,10 @@ export async function workspace(redraw,gameScope=null,localOnly=false) {
   }
   el('login').hidden=true;
   el('exit').hidden=false;
-  observe(uid=>{ if (uid!==identity.uid) lock(); });
-  const api=await connect({identity,token:identity.token,gameScope,redraw,remote:remote(identity),
-    box,el,state,backupAction,opened:value=>{core=value;},filename:'sgpa-backup.json'});
+  observe(lock);
+  const api=await connect({identity,token:identity.token,gameScope,redraw:()=>{if (!leaving) redraw();},remote:remote(identity),
+    box,el,state,backupAction,opened:value=>{core=value; if (leaving) core.close();},filename:'sgpa-backup.json'});
+  if (leaving) throw Error('Sessão bloqueada');
   el('connected').hidden=false;
   return api;
 }
